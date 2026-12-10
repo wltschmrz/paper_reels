@@ -1,0 +1,8 @@
+[
+ {"paper_id": "2610.20674", "id": "t1_ffhq_nfe1_min", "question": "According to Table 1, which normalization exponent p gives the lowest one-step (NFE = 1) FID on FFHQ 64x64, and what is that FID?", "reference": "p = 0.75, 8.67 ± 0.30"},
+ {"paper_id": "2610.20674", "id": "t2_cifar_nfe4_min", "question": "In Table 1, which p gives the lowest NFE 4 FID on CIFAR-10, and what is that FID?", "reference": "p = 1.25, 4.46 ± 0.04"},
+ {"paper_id": "2610.20674", "id": "t3_ffhq_nfe2_max", "question": "In Table 1, which p gives the highest (worst) NFE 2 FID on FFHQ 64x64, and what is it?", "reference": "p = 1.50, 57.25 ± 35.14"},
+ {"paper_id": "2610.20674", "id": "t4_table2_nfe1_min", "question": "In Table 2 (Lagrangian objective), which p gives the lowest NFE 1 FID, and what is it?", "reference": "p = 1.00, 39.58 ± 5.96"},
+ {"paper_id": "2006.11239", "id": "t5_lsun_bedroom_large", "question": "In Table 4, what FID does the paper's large model (Ours, L_simple, large) obtain on LSUN Bedroom?", "reference": "4.90"},
+ {"paper_id": "2006.11239", "id": "t6_lsun_cat_min", "question": "In Table 4, which model has the lowest FID on LSUN Cat, and what is it?", "reference": "StyleGAN2, 6.93"}
+]
