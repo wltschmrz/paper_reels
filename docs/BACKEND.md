@@ -210,3 +210,19 @@ Flow Map 논문의 동일한 제공 근거 목록을 재사용하고 대본부�
 검증을 통과한 출력만 `PYTHONPATH=backend .venv/bin/python backend/tools/export_reference_comparison.py --provider openai` (또는 `anthropic`)로 정적 웹 manifest에 등록한다. 이 명령은 원격 GitHub 배포를 하지 않는다. 원본 제공 영상은 유지하며 새 비교 영상을 같은 Flow Map 논문에 추가한다.
 
 현재 v2 비교 실행에서는 Windows Docker Desktop build/run 및 GPT/Claude 대본→음성→Manim→검토→합성→검증이 실제로 완료됐다. 비용, 시간 및 수동 보완 범위는 [Flow Map v2 보고서](experiments/flowmap-v2/README.md)를 참조한다.
+
+## 4. 논문 Q&A 모델 서비스 (LLaDA2.1-mini)
+
+Q&A 모델은 owner API와 별도 프로세스로, 모델 가중치가 있는 GPU 서버에서 실행한다. 연구실 GPU는 BSM 예약 안에서만 사용하고, 서비스가 떠 있는 동안 GPU를 점유하므로 사용 후 종료한다.
+
+```bash
+# 별도 환경 (backend/requirements.txt와 분리)
+uv venv -p 3.11 ENV
+uv pip install --python ENV/bin/python torch==2.8.0 --index-url https://download.pytorch.org/whl/cu126
+uv pip install --python ENV/bin/python transformers==5.1.0 accelerate safetensors pymupdf fastapi "uvicorn[standard]"
+# 논문 PDF는 .cache/papers/<id>.pdf (npm run papers:sync)
+SS_QA_MODEL=/path/to/LLaDA2.1-mini PYTHONPATH=backend \
+  ENV/bin/python -m uvicorn qa.server:app --host 127.0.0.1 --port 8100
+```
+
+`backend/.env`에 `SS_QA_URL=http://127.0.0.1:8100`을 넣고 API를 재시작하면 Explore의 질문에 답변이 붙는다. 24 GB GPU 2장(fp16)에 층을 반씩 올린다. 첫 질문은 논문 prefill(약 30초)이 추가되고, 같은 논문의 후속 질문은 이를 재사용한다. `SS_QA_BACKEND=hf`와 `SS_QA_MODEL=<HF 모델>`로 autoregressive 모델(예: Qwen3-8B)을 같은 파이프라인에 연결할 수 있다. `SS_QA_PIPELINE`은 `verified`(기본) / `grounded` / `plain`이며 차이와 평가는 [DLLM_QA.md](DLLM_QA.md).

@@ -15,6 +15,8 @@ DATA = resolved("SS_DATA_DIR", "data")
 MODELS = resolved("SS_MODELS_DIR", "models")
 os.environ["SS_MODELS_DIR"] = str(MODELS)
 API_TOKEN = os.getenv("SS_API_TOKEN", "")
+# Paper Q&A model service (backend/qa/server.py); empty = not connected.
+QA_URL = os.getenv("SS_QA_URL", "").rstrip("/")
 LLM_STAGES = ("understand", "storyboard", "visual_code", "visual_qa", "judge")
 
 

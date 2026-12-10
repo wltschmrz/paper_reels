@@ -1,0 +1,183 @@
+{
+ "rubric": "2 correct on the key point; 1 partly right (misses the key caveat or mechanism, contradicts itself, or garbled key sentence); 0 wrong on the key point. Graded by Claude against the reference in each result file, not blind.",
+ "columns": [
+  "llada21mini_grounded",
+  "llada21mini_plain",
+  "qwen3_8b_grounded",
+  "qwen3_8b_plain"
+ ],
+ "scores": {
+  "q1_curated": [
+   1,
+   2,
+   2,
+   2
+  ],
+  "q2_divergence": [
+   2,
+   2,
+   2,
+   2
+  ],
+  "q3_closed_forms": [
+   2,
+   2,
+   2,
+   2
+  ],
+  "q4_table": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "q5_limitations": [
+   2,
+   2,
+   2,
+   2
+  ],
+  "q6_trap_imagenet": [
+   2,
+   2,
+   2,
+   0
+  ],
+  "curated_2610.20674": [
+   1,
+   2,
+   2,
+   2
+  ],
+  "curated_2505.13447": [
+   2,
+   2,
+   2,
+   2
+  ],
+  "curated_2512.02012": [
+   2,
+   2,
+   1,
+   1
+  ],
+  "curated_2602.04770": [
+   1,
+   2,
+   2,
+   2
+  ],
+  "curated_2511.23342": [
+   2,
+   2,
+   2,
+   2
+  ],
+  "curated_2508.07102": [
+   2,
+   2,
+   2,
+   2
+  ],
+  "curated_2607.27431": [
+   1,
+   2,
+   2,
+   2
+  ],
+  "curated_2603.12366": [
+   0,
+   2,
+   0,
+   0
+  ],
+  "curated_2605.10727": [
+   2,
+   2,
+   2,
+   2
+  ],
+  "curated_2605.17244": [
+   1,
+   2,
+   2,
+   2
+  ],
+  "curated_2606.02521": [
+   1,
+   1,
+   0,
+   2
+  ],
+  "curated_2606.15553": [
+   2,
+   2,
+   1,
+   2
+  ],
+  "curated_2604.04528": [
+   2,
+   2,
+   2,
+   2
+  ],
+  "curated_2210.02747": [
+   2,
+   1,
+   2,
+   2
+  ],
+  "curated_2209.03003": [
+   1,
+   1,
+   2,
+   2
+  ],
+  "curated_2303.01469": [
+   2,
+   2,
+   1,
+   2
+  ],
+  "curated_2310.14189": [
+   2,
+   2,
+   2,
+   2
+  ],
+  "curated_2410.12557": [
+   2,
+   2,
+   2,
+   2
+  ],
+  "curated_2503.07565": [
+   1,
+   1,
+   1,
+   1
+  ],
+  "curated_2010.02502": [
+   2,
+   2,
+   2,
+   2
+  ],
+  "curated_2006.11239": [
+   2,
+   2,
+   2,
+   2
+  ]
+ },
+ "notes": {
+  "q4_table": "all pick a wrong row: LLaDA-G p=1.0/10.11 (real cell, not the minimum), LLaDA-P p=1.0/5.61 (CIFAR cell; flagged), Qwen-G p=0.50/8.93; Qwen-P p=0.5/9.60 (flagged)",
+  "curated_2603.12366": "LLaDA-G and Qwen-G answer 'Yes' (the paper leaves the general case open); LLaDA-P gets the caveat; Qwen-P also 'Yes' and cites a non-existent 'Section 3.5' (flagged)",
+  "curated_2606.02521": "reference drift from the frozen base generator: LLaDA mentions it but says the paper does not state it; Qwen-G cites reward locality instead",
+  "curated_2210.02747": "LLaDA-P says ODE solvers are needed for training too",
+  "curated_2303.01469": "Qwen-G opens with 'Yes' to 'need a teacher?' then explains both modes",
+  "curated_2606.15553": "Qwen-G says RAE latents are more isotropic (paper: anisotropic) and misses trajectory curvature",
+  "curated_2512.02012": "Qwen-G mentions the v-head but not its role in the JVP",
+  "q6_trap_imagenet": "Qwen-P fails the trap: reports CIFAR-10 Table 1 values as ImageNet results"
+ }
+}

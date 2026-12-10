@@ -2734,6 +2734,12 @@ html {
   font-size: 10px;
   margin-top: 9px;
 }
+.qa-live-answer {
+  margin-top: 10px;
+}
+.qa-live-answer p {
+  white-space: pre-line;
+}
 .reel-info .related-short {
   display: flex;
   flex-wrap: wrap;

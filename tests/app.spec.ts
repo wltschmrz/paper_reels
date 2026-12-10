@@ -700,3 +700,44 @@ test("English discussion replaces legacy questions and uses genre badges", async
   );
   await page.screenshot({ path: "test-results/discussion-english.png" });
 });
+
+test("paper questions show a checked live answer when the Q&A model is connected", async ({
+  page,
+}) => {
+  const asked: unknown[] = [];
+  await page.route("**/api/papers/*/questions", async (route) => {
+    asked.push(route.request().postDataJSON());
+    await route.fulfill({
+      json: {
+        answer: "Normalization bounds the updates for p ≥ 0.5 (Theorem 4).",
+        model: "LLaDA2.1-mini",
+        model_family: "discrete diffusion",
+      },
+    });
+  });
+  await page.goto("/");
+  await page
+    .locator("nav")
+    .getByRole("button", { name: "Explore NEW" })
+    .click();
+  const panel = page.locator(".reel-info");
+  await panel
+    .getByLabel("Question", { exact: true })
+    .fill("Why does normalization matter?");
+  await panel.getByRole("button", { name: "Save question" }).click();
+  const answer = panel.locator(".qa-live-answer");
+  await expect(answer).toContainText("bounds the updates for p ≥ 0.5");
+  await expect(answer).toContainText(
+    "LLaDA2.1-mini · discrete diffusion model",
+  );
+  await expect(panel.locator(".qa-pending")).toHaveCount(0);
+  expect(asked).toEqual([{ question: "Why does normalization matter?" }]);
+  await page.reload();
+  await page
+    .locator("nav")
+    .getByRole("button", { name: "Explore NEW" })
+    .click();
+  await expect(page.locator(".qa-live-answer")).toContainText(
+    "bounds the updates",
+  );
+});
