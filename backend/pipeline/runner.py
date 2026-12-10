@@ -113,7 +113,7 @@ def ask_json(ctx, stage, choice, system, user, model_cls, extra_check=None, trie
             )
         except Exception as e:
             note = f"\n\nYOUR PREVIOUS OUTPUT WAS INVALID: {e}. Return valid JSON only."
-    raise RuntimeError(f"{stage}: no valid output after {tries} tries")
+    raise RuntimeError(f"{stage}: no valid output after {tries} tries; last problems: {note.strip()[:1500]}")
 
 
 def done(ctx, name):
@@ -136,10 +136,17 @@ def done(ctx, name):
 
 
 def stage_ingest(ctx):
-    from .stages.ingest import ingest
+    from .stages.ingest import ingest, UPLOAD_ID
     from app.settings import DATA
 
-    paper = ingest(ctx.state.paper_id, DATA / "papers" / ctx.state.paper_id)
+    cache = DATA / "papers" / ctx.state.paper_id
+    if UPLOAD_ID.fullmatch(ctx.state.paper_id):
+        # Uploaded PDFs are ingested once at import time; there is no remote source to refetch.
+        if not (cache / "paper.json").exists():
+            raise FileNotFoundError(f"uploaded paper {ctx.state.paper_id} missing from {cache}; re-import the PDF")
+        paper = PaperDoc.model_validate_json((cache / "paper.json").read_text())
+    else:
+        paper = ingest(ctx.state.paper_id, cache)
     (ctx.job / "paper.json").write_text(paper.model_dump_json(indent=2))
 
 
@@ -299,7 +306,12 @@ def stage_preview_qa(ctx, max_repairs=2, vision_budget=2):
 def stage_final_render(ctx):
     _, errors = render.run(ctx.job, "final")
     if errors:
-        raise RuntimeError(f"final render failed: {list(errors)}")
+        sid, err = next(iter(errors.items()))
+        tail = "\n".join(err.strip().splitlines()[-12:])
+        raise RuntimeError(
+            f"final render failed for scenes {list(errors)} "
+            f"(full stderr in render/final/render_report.json); {sid} stderr tail:\n{tail}"
+        )
 
 
 def stage_compose(ctx):
@@ -390,12 +402,22 @@ def stage_validate(ctx):
     ctx.state.status = "published" if report.passed else "needs_review"
 
 
-def run(job: Path, keys: dict | None = None, on_progress=print):
+def run(job: Path, keys: dict | None = None, on_progress=print, until: str | None = None):
+    """Run stages in order. `until` stops after the named stage (used for cheap partial probes)."""
+    from .diagnostics import failure_report, write_failure, clear_failure
+
+    if until is not None and until not in dict(STAGES):
+        raise ValueError(f"unknown stage {until}")
     ctx = Ctx(job, keys or {}, on_progress)
     ctx.state.status, progress = "running", 0.0
     ctx.state.error = None
+    clear_failure(job)
+    stopped_early = False
     try:
         for name, weight in STAGES:
+            if stopped_early:
+                break
+            stopped_early = name == until
             if (job / "cancel.requested").exists():
                 ctx.state.status = "cancelled"
                 break
@@ -424,7 +446,10 @@ def run(job: Path, keys: dict | None = None, on_progress=print):
                     "sec": round(time.time() - t0, 1),
                 }
             )
-        if ctx.state.status == "running":
+        if ctx.state.status == "running" and until is not None and until != STAGES[-1][0]:
+            # Partial probe: artifacts kept for inspection; no validation.json, so it can never be published.
+            ctx.state.status = "needs_review"
+        elif ctx.state.status == "running":
             report_path = job / "out/validation.json"
             report = (
                 ValidationReport.model_validate_json(report_path.read_text())
@@ -435,10 +460,11 @@ def run(job: Path, keys: dict | None = None, on_progress=print):
                 "published" if report and report.passed else "needs_review"
             )
     except Exception as e:
-        message = f"{ctx.state.stage}: {e}"
-        for secret in ctx.keys.values():
-            if secret:
-                message = message.replace(secret, "[REDACTED]")
+        report = failure_report(ctx.state.stage, e, secrets=ctx.keys.values())
+        write_failure(job, report)
+        message = f"{ctx.state.stage}: {report['message']}"
+        if report["hint"]:
+            message += f" [{report['category']}] {report['hint']}"
         ctx.state.status, ctx.state.error = "failed", message
     ctx.state.progress = round(progress, 2)
     ctx.save()
