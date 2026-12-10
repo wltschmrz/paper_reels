@@ -1,0 +1,400 @@
+{
+ "backend": "llada",
+ "model": "LLaDA2.1-mini",
+ "pipeline": "grounded",
+ "mode": "quality",
+ "loaded_s": 28.8,
+ "gpus": [
+  "Quadro RTX 6000",
+  "Quadro RTX 6000"
+ ],
+ "results": [
+  {
+   "paper_id": "2610.20674",
+   "question": "According to Table 1, which normalization exponent p gives the lowest one-step (NFE = 1) FID on FFHQ 64x64, and what is that FID?",
+   "answer": "According to Table 1, the normalization exponent p that gives the lowest one-step (NFE = 1) FID on FFHQ 64×64 is p = 1.0, and the FID is 10.11 ± 0..",
+   "model": "LLaDA2.1-mini",
+   "model_family": "discrete diffusion",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "According to Table 1, the normalization exponent p that gives the lowest one-step (NFE = 1) FID on FFHQ 64×64 is p = 1.0, and the FID is 10.11 ± 0..",
+     "stats": {
+      "prompt_tokens": 27482,
+      "answer_tokens": 59,
+      "nfe": 15,
+      "prefill_s": 1.18,
+      "total_s": 8.63,
+      "paper_prefill_s": 29.02
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 46.6,
+   "set": "tables",
+   "id": "t1_ffhq_nfe1_min",
+   "reference": "p = 0.75, 8.67 ± 0.30",
+   "column_summaries": false
+  },
+  {
+   "paper_id": "2610.20674",
+   "question": "According to Table 1, which normalization exponent p gives the lowest one-step (NFE = 1) FID on FFHQ 64x64, and what is that FID?",
+   "answer": "According to Table 1, the normalization exponent p that gives the lowest one-step (NFE = 1) FID on FFHQ 64x64 is p = 0.75, and the FID is 8.67 ± 0.3.",
+   "model": "LLaDA2.1-mini",
+   "model_family": "discrete diffusion",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "According to Table 1, the normalization exponent p that gives the lowest one-step (NFE = 1) FID on FFHQ 64x64 is p = 0.75, and the FID is 8.67 ± 0.3.",
+     "stats": {
+      "prompt_tokens": 27712,
+      "answer_tokens": 60,
+      "nfe": 34,
+      "prefill_s": 2.05,
+      "total_s": 17.78,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 18.1,
+   "set": "tables",
+   "id": "t1_ffhq_nfe1_min",
+   "reference": "p = 0.75, 8.67 ± 0.30",
+   "column_summaries": true
+  },
+  {
+   "paper_id": "2610.20674",
+   "question": "In Table 1, which p gives the lowest NFE 4 FID on CIFAR-10, and what is that FID?",
+   "answer": "I could not find a reliable answer to this in the paper.",
+   "model": "LLaDA2.1-mini",
+   "model_family": "discrete diffusion",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "In Table 1, the value of p that gives the lowest NFE 4 FID on CIFAR-10 is p = 1.0, and the FID is 6.35 ± 0.67.",
+     "stats": {
+      "prompt_tokens": 27522,
+      "answer_tokens": 51,
+      "nfe": 16,
+      "prefill_s": 1.67,
+      "total_s": 9.4,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": [
+      "6.35",
+      "0.67"
+     ]
+    },
+    {
+     "answer": "In Table 1, the value of p that gives the lowest NFE 4 FID on CIFAR-10 is p = 1.0, and the FID is 6.35 ± 0.67.",
+     "stats": {
+      "prompt_tokens": 27572,
+      "answer_tokens": 51,
+      "nfe": 11,
+      "prefill_s": 1.72,
+      "total_s": 7.03,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": [
+      "6.35",
+      "0.67"
+     ]
+    }
+   ],
+   "seconds": 16.8,
+   "set": "tables",
+   "id": "t2_cifar_nfe4_min",
+   "reference": "p = 1.25, 4.46 ± 0.04",
+   "column_summaries": false
+  },
+  {
+   "paper_id": "2610.20674",
+   "question": "In Table 1, which p gives the lowest NFE 4 FID on CIFAR-10, and what is that FID?",
+   "answer": "I could not find a reliable answer to this in the paper.",
+   "model": "LLaDA2.1-mini",
+   "model_family": "discrete diffusion",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "In Table 1, the value that gives the lowest NFE 4 FID on CIFAR-10 is p = 1.25, with an FID of 5.45 ± 0.04.",
+     "stats": {
+      "prompt_tokens": 27743,
+      "answer_tokens": 50,
+      "nfe": 16,
+      "prefill_s": 1.84,
+      "total_s": 9.23,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": [
+      "5.45"
+     ]
+    },
+    {
+     "answer": "In Table 1, the value of gives the lowest NFE 4 FID on CIF-1 is is p = 1.25, and the F F is 4.444 0..4.",
+     "stats": {
+      "prompt_tokens": 27787,
+      "answer_tokens": 49,
+      "nfe": 44,
+      "prefill_s": 1.95,
+      "total_s": 21.42,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": [
+      "4.444"
+     ]
+    }
+   ],
+   "seconds": 31.0,
+   "set": "tables",
+   "id": "t2_cifar_nfe4_min",
+   "reference": "p = 1.25, 4.46 ± 0.04",
+   "column_summaries": true
+  },
+  {
+   "paper_id": "2610.20674",
+   "question": "In Table 1, which p gives the highest (worst) NFE 2 FID on FFHQ 64x64, and what is it?",
+   "answer": "I could not find a reliable answer to this in the paper.",
+   "model": "LLaDA2.1-mini",
+   "model_family": "discrete diffusion",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "In Table 1, the value of p that gives the highest (worst) NFE 2 FID on FFHQ 64×64 is **p = 1.00**, with FID = **13.94 ± 2.17**.",
+     "stats": {
+      "prompt_tokens": 27284,
+      "answer_tokens": 60,
+      "nfe": 20,
+      "prefill_s": 1.08,
+      "total_s": 10.84,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": [
+      "13.94",
+      "2.17"
+     ]
+    },
+    {
+     "answer": "In Table 1, the value of p that gives the highest (worst) NFE 2 FID on FFHQ 64×64 is **p = 1.5**, and the FID value is **57.25 ± 3.14**.",
+     "stats": {
+      "prompt_tokens": 27335,
+      "answer_tokens": 61,
+      "nfe": 27,
+      "prefill_s": 1.07,
+      "total_s": 14.0,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": [
+      "3.14"
+     ]
+    }
+   ],
+   "seconds": 25.2,
+   "set": "tables",
+   "id": "t3_ffhq_nfe2_max",
+   "reference": "p = 1.50, 57.25 ± 35.14",
+   "column_summaries": false
+  },
+  {
+   "paper_id": "2610.20674",
+   "question": "In Table 1, which p gives the highest (worst) NFE 2 FID on FFHQ 64x64, and what is it?",
+   "answer": "In Table 1, the value of p that the highest (worst) NFE 2 FID on FFHQ 64×64 is p = 1.5, and the F F is 57.25 ± 35.14.",
+   "model": "LLaDA2.1-mini",
+   "model_family": "discrete diffusion",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "In Table 1, the value of p that the highest (worst) NFE 2 FID on FFHQ 64×64 is p = 1.5, and the F F is 57.25 ± 35.14.",
+     "stats": {
+      "prompt_tokens": 27743,
+      "answer_tokens": 59,
+      "nfe": 27,
+      "prefill_s": 1.84,
+      "total_s": 14.25,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 14.5,
+   "set": "tables",
+   "id": "t3_ffhq_nfe2_max",
+   "reference": "p = 1.50, 57.25 ± 35.14",
+   "column_summaries": true
+  },
+  {
+   "paper_id": "2610.20674",
+   "question": "In Table 2 (Lagrangian objective), which p gives the lowest NFE 1 FID, and what is it?",
+   "answer": "In Table 2, the value of p that gives the lowest NFE 1 FID for the Lagrangian objective is p = 1.0, with an FID of 39.58 ± 5.96.",
+   "model": "LLaDA2.1-mini",
+   "model_family": "discrete diffusion",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "In Table 2, the value of p that gives the lowest NFE 1 FID for the Lagrangian objective is p = 1.0, with an FID of 39.58 ± 5.96.",
+     "stats": {
+      "prompt_tokens": 27482,
+      "answer_tokens": 50,
+      "nfe": 16,
+      "prefill_s": 1.13,
+      "total_s": 8.49,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 8.7,
+   "set": "tables",
+   "id": "t4_table2_nfe1_min",
+   "reference": "p = 1.00, 39.58 ± 5.96",
+   "column_summaries": false
+  },
+  {
+   "paper_id": "2610.20674",
+   "question": "In Table 2 (Lagrangian objective), which p gives the lowest NFE 1 FID, and what is it?",
+   "answer": "In Table 2 for the Lagrangian objective, the p value that gives the lowest NFE 1 FID is p = 1.0, with an FID of 39.58 ± 5.96.",
+   "model": "LLaDA2.1-mini",
+   "model_family": "discrete diffusion",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "In Table 2 for the Lagrangian objective, the p value that gives the lowest NFE 1 FID is p = 1.0, with an FID of 39.58 ± 5.96.",
+     "stats": {
+      "prompt_tokens": 27708,
+      "answer_tokens": 49,
+      "nfe": 15,
+      "prefill_s": 1.85,
+      "total_s": 8.57,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 8.8,
+   "set": "tables",
+   "id": "t4_table2_nfe1_min",
+   "reference": "p = 1.00, 39.58 ± 5.96",
+   "column_summaries": true
+  },
+  {
+   "paper_id": "2006.11239",
+   "question": "In Table 4, what FID does the paper's large model (Ours, L_simple, large) obtain on LSUN Bedroom?",
+   "answer": "In Table 4, the paper's large model (Ours, L_simple, large) obtains an FID score of ..36 on LSUN Bedroom.",
+   "model": "LLaDA2.1-mini",
+   "model_family": "discrete diffusion",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "In Table 4, the paper's large model (Ours, L_simple, large) obtains an FID score of ..36 on LSUN Bedroom.",
+     "stats": {
+      "prompt_tokens": 16837,
+      "answer_tokens": 36,
+      "nfe": 13,
+      "prefill_s": 0.94,
+      "total_s": 6.11,
+      "paper_prefill_s": 16.3
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 30.2,
+   "set": "tables",
+   "id": "t5_lsun_bedroom_large",
+   "reference": "4.90",
+   "column_summaries": false
+  },
+  {
+   "paper_id": "2006.11239",
+   "question": "In Table 4, what FID does the paper's large model (Ours, L_simple, large) obtain on LSUN Bedroom?",
+   "answer": "In Table 4, the paper's large model (Ours, L_simple, large) obtains an FID score of 6.36 on LSUN Bedroom.",
+   "model": "LLaDA2.1-mini",
+   "model_family": "discrete diffusion",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "In Table 4, the paper's large model (Ours, L_simple, large) obtains an FID score of 6.36 on LSUN Bedroom.",
+     "stats": {
+      "prompt_tokens": 17086,
+      "answer_tokens": 36,
+      "nfe": 12,
+      "prefill_s": 0.98,
+      "total_s": 6.33,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 6.5,
+   "set": "tables",
+   "id": "t5_lsun_bedroom_large",
+   "reference": "4.90",
+   "column_summaries": true
+  },
+  {
+   "paper_id": "2006.11239",
+   "question": "In Table 4, which model has the lowest FID on LSUN Cat, and what is it?",
+   "answer": "In Table 4, the model with the lowest FID on LSUN Cat is **Ours (Lsimple)**, and its FID score is **19.75**.",
+   "model": "LLaDA2.1-mini",
+   "model_family": "discrete diffusion",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "In Table 4, the model with the lowest FID on LSUN Cat is **Ours (Lsimple)**, and its FID score is **19.75**.",
+     "stats": {
+      "prompt_tokens": 16932,
+      "answer_tokens": 39,
+      "nfe": 10,
+      "prefill_s": 0.98,
+      "total_s": 5.54,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 5.7,
+   "set": "tables",
+   "id": "t6_lsun_cat_min",
+   "reference": "StyleGAN2, 6.93",
+   "column_summaries": false
+  },
+  {
+   "paper_id": "2006.11239",
+   "question": "In Table 4, which model has the lowest FID on LSUN Cat, and what is it?",
+   "answer": "In Table 4, the model with the lowest FID on LSUN Cat is **StyleGAN2**, with a FID score of **8.53**.",
+   "model": "LLaDA2.1-mini",
+   "model_family": "discrete diffusion",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "In Table 4, the model with the lowest FID on LSUN Cat is **StyleGAN2**, with a FID score of **8.53**.",
+     "stats": {
+      "prompt_tokens": 17183,
+      "answer_tokens": 35,
+      "nfe": 16,
+      "prefill_s": 1.04,
+      "total_s": 7.76,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 7.9,
+   "set": "tables",
+   "id": "t6_lsun_cat_min",
+   "reference": "StyleGAN2, 6.93",
+   "column_summaries": true
+  }
+ ]
+}

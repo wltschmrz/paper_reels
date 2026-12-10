@@ -5,6 +5,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from pipeline.contracts import Preset, ValidationReport
 from . import db, service
+from . import settings
 from .settings import ROOT, DATA, API_TOKEN, LLM_STAGES, keys, model_choices
 
 app = FastAPI(title="ScholarShorts owner API", version="0.2.0")
@@ -60,6 +61,37 @@ def save_preset(preset: Preset):
         raise HTTPException(422, "Invalid preset ID")
     db.store("presets", preset.preset_id, preset.model_dump())
     return preset
+
+
+class QuestionRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+
+
+@app.post("/api/papers/{paper_id}/questions", dependencies=[Depends(owner)])
+def ask(paper_id: str, body: QuestionRequest):
+    """Answer a reader's question with the paper Q&A model service (SS_QA_URL)."""
+    import httpx
+
+    if paper_id not in {p["id"] for p in json.loads(service.PAPERS.read_text())}:
+        raise HTTPException(404, "Paper not in library")
+    if not body.question.strip():
+        raise HTTPException(422, "Empty question")
+    if not settings.QA_URL:
+        raise HTTPException(503, "Paper Q&A model is not connected")
+    try:
+        r = httpx.post(
+            f"{settings.QA_URL}/answer",
+            json={"paper_id": paper_id, "question": body.question.strip()},
+            timeout=300,
+        )
+    except httpx.HTTPError:
+        raise HTTPException(503, "Paper Q&A model is unreachable")
+    if r.status_code != 200:
+        detail = r.json().get("detail") if r.headers.get("content-type", "").startswith("application/json") else None
+        raise HTTPException(502, detail or "Paper Q&A model failed")
+    d = r.json()
+    keep = ("paper_id", "question", "answer", "model", "model_family", "pipeline", "seconds")
+    return {k: d.get(k) for k in keep}
 
 
 class GenerationRequest(BaseModel):
