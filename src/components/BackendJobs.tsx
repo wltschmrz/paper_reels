@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type RemoteJob } from "../lib/backend";
+import { api, type JobDiagnostics, type RemoteJob } from "../lib/backend";
 export default function BackendJobs({
   onPublished,
 }: {
@@ -7,6 +7,20 @@ export default function BackendJobs({
 }) {
   const [jobs, setJobs] = useState<RemoteJob[]>([]);
   const [error, setError] = useState("");
+  const [diag, setDiag] = useState<Record<string, JobDiagnostics>>({});
+  async function toggleDiagnostics(id: string) {
+    if (diag[id]) {
+      const { [id]: _, ...rest } = diag;
+      setDiag(rest);
+      return;
+    }
+    try {
+      const d = await api<JobDiagnostics>(`/jobs/${id}/diagnostics`);
+      setDiag((old) => ({ ...old, [id]: d }));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
   async function refresh() {
     try {
       setJobs(await api<RemoteJob[]>("/jobs"));
@@ -44,7 +58,8 @@ export default function BackendJobs({
             {j.status} · {j.stage || "waiting"}
           </span>
           <h3>
-            {j.preset.name} · arXiv:{j.paper_id}
+            {j.preset.name} ·{" "}
+            {j.paper_id.startsWith("pdf-") ? `PDF ${j.paper_id}` : `arXiv:${j.paper_id}`}
           </h3>
           <progress max={1} value={j.progress} />
           <p>
@@ -54,6 +69,54 @@ export default function BackendJobs({
               .toLocaleString()}
           </p>
           {j.error && <p className="notice">{j.error}</p>}
+          {["failed", "needs_review", "cancelled"].includes(j.status) && (
+            <button className="text-button" onClick={() => toggleDiagnostics(j.id)}>
+              {diag[j.id] ? "진단 닫기" : "실패 원인 / 진단 보기"}
+            </button>
+          )}
+          {diag[j.id] && (
+            <div className="job-diagnostics">
+              {diag[j.id].error ? (
+                <p>
+                  <strong>
+                    [{diag[j.id].error!.category}] {diag[j.id].error!.stage}
+                  </strong>{" "}
+                  — {diag[j.id].error!.hint}
+                </p>
+              ) : (
+                <p className="muted">구조화된 오류 기록이 없습니다.</p>
+              )}
+              <p className="muted">
+                완료 단계:{" "}
+                {Object.entries(diag[j.id].artifacts)
+                  .filter(([, ok]) => ok)
+                  .map(([k]) => k)
+                  .join(" → ") || "없음"}
+              </p>
+              {diag[j.id].error && <pre>{diag[j.id].error!.message}</pre>}
+              {Object.entries(diag[j.id].render_errors).map(([k, v]) => (
+                <details key={k}>
+                  <summary>render stderr · {k}</summary>
+                  <pre>{v}</pre>
+                </details>
+              ))}
+              {diag[j.id].log_tail && (
+                <details>
+                  <summary>worker.log (마지막 줄)</summary>
+                  <pre>{diag[j.id].log_tail}</pre>
+                </details>
+              )}
+            </div>
+          )}
+          {j.status === "published" && (
+            <video
+              className="job-preview"
+              controls
+              playsInline
+              preload="metadata"
+              src={`/api/media/${j.id}/short.mp4`}
+            />
+          )}
           {["queued", "running"].includes(j.status) && (
             <button
               className="secondary"
@@ -69,6 +132,13 @@ export default function BackendJobs({
           )}
           {j.status === "needs_review" && (
             <>
+              <video
+                className="job-preview"
+                controls
+                playsInline
+                preload="metadata"
+                src={`/api/jobs/${j.id}/preview/short.mp4`}
+              />
               <a
                 className="text-button"
                 href={`/api/jobs/${j.id}/preview/short.mp4`}

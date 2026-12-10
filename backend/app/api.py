@@ -1,10 +1,12 @@
 import json, secrets, time, uuid
 from pathlib import Path
-from fastapi import FastAPI, Depends, Header, HTTPException
+import httpx
+from fastapi import FastAPI, Depends, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from pipeline.contracts import Preset, ValidationReport
-from . import db, service
+from . import db, service, papers as paper_registry
+from pipeline import diagnostics
 from .settings import ROOT, DATA, API_TOKEN, LLM_STAGES, keys, model_choices
 
 app = FastAPI(title="ScholarShorts owner API", version="0.2.0")
@@ -31,6 +33,7 @@ def config():
         "models": model_choices(),
         "stages": LLM_STAGES,
         "blockers": service.readiness(),
+        "qwen": (service.qwen_readiness() or "ready") if keys()["qwen"] else "not configured",
         "pricing": "unconfigured"
         if not (ROOT / "pricing.json").exists()
         else "configured",
@@ -40,14 +43,7 @@ def config():
 
 @app.get("/api/presets", dependencies=[Depends(owner)])
 def presets():
-    base = [json.loads(p.read_text()) for p in (ROOT / "presets").glob("*.json")]
-    configured = model_choices()
-    for p in base:
-        for stage in LLM_STAGES:
-            provider = p["models"][stage]["provider"]
-            pick = next(c for c in configured if c["provider"] == provider)
-            p["models"][stage] = {**pick, "params": {}}
-    return base + db.documents("presets")
+    return service.builtin_presets() + db.documents("presets")
 
 
 @app.post("/api/presets", dependencies=[Depends(owner)])
@@ -62,6 +58,54 @@ def save_preset(preset: Preset):
     return preset
 
 
+class ImportRequest(BaseModel):
+    arxiv: str = Field(min_length=4, max_length=200)
+
+
+def _source_error(e):
+    if isinstance(e, ValueError):
+        return HTTPException(422, str(e))
+    if isinstance(e, httpx.HTTPStatusError):
+        code = e.response.status_code
+        return HTTPException(404 if code == 404 else 502, f"arXiv responded {code}")
+    if isinstance(e, httpx.HTTPError):
+        return HTTPException(502, f"Could not reach arXiv: {type(e).__name__}")
+    return None
+
+
+@app.get("/api/papers", dependencies=[Depends(owner)])
+def imported_papers():
+    return paper_registry.listing()
+
+
+@app.post("/api/papers/import", dependencies=[Depends(owner)])
+def import_paper(body: ImportRequest):
+    try:
+        return paper_registry.import_arxiv(body.arxiv)
+    except Exception as e:
+        err = _source_error(e)
+        if err:
+            raise err
+        raise
+
+
+@app.post("/api/papers/upload", dependencies=[Depends(owner)])
+async def upload_paper(request: Request, source_url: str = "", title: str = ""):
+    from pipeline.stages.ingest import PDF_LIMIT
+
+    if int(request.headers.get("content-length") or 0) > PDF_LIMIT:
+        raise HTTPException(413, "PDF exceeds size limit")
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > PDF_LIMIT:
+            raise HTTPException(413, "PDF exceeds size limit")
+    try:
+        return paper_registry.import_pdf(bytes(body), source_url=source_url, title=title or None)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
 class GenerationRequest(BaseModel):
     preset: Preset
 
@@ -70,8 +114,8 @@ class GenerationRequest(BaseModel):
     "/api/papers/{paper_id}/shorts", status_code=202, dependencies=[Depends(owner)]
 )
 def generate(paper_id: str, body: GenerationRequest):
-    if paper_id not in {p["id"] for p in json.loads(service.PAPERS.read_text())}:
-        raise HTTPException(404, "Paper not in library")
+    if not paper_registry.known(paper_id):
+        raise HTTPException(404, "Paper not in library; import it first via /api/papers/import or /api/papers/upload")
     try:
         preset = service.validate_preset(body.preset)
     except ValueError as e:
@@ -120,6 +164,13 @@ def retry(jid: str):
     cancel_file.unlink(missing_ok=True)
     db.update(jid, status="queued", cancel_requested=0, error=None)
     return job(jid)
+
+
+@app.get("/api/jobs/{jid}/diagnostics", dependencies=[Depends(owner)])
+def job_diagnostics(jid: str):
+    row = job(jid)
+    report = diagnostics.collect(service.job_dir(jid), secrets=[*keys().values(), API_TOKEN])
+    return {"id": jid, "status": row["status"], "stage": row["stage"], "db_error": row["error"], **report}
 
 
 @app.get("/api/jobs/{jid}/validation", dependencies=[Depends(owner)])

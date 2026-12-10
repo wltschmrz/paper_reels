@@ -118,3 +118,31 @@ Removed Explore tabs at all widths; paper-feed tabs remain. Actual MP4 and demo 
 - Genre badges use explanation style rather than model names; added discussion/perspectives divider and rating-note spacing.
 - `npm test`: 4 passed. Production build passed. `npm run test:e2e`: 16 passed, including migration, English text, genre labels and wide/mobile frame checks.
 - Desktop conversation screenshot reviewed. Original five video records and all ten video/thumbnail assets still match the protected snapshot.
+
+## 2026-12-10 Generation module: paper input, diagnostics, owner console
+
+- Backend tests: 50 passed (20 existing + 30 new in `backend/tests/test_generation_module.py`). Coverage by stage:
+  - arXiv ID normalization
+  - PDF ingest, provenance and rejections
+  - import/upload API
+  - cached upload ingest
+  - understand/storyboard repair loop with a faked Claude
+  - visual_code lint loop
+  - narration with fake TTS/ASR
+  - real FFmpeg compose and its failure stderr
+  - publish → `/api/media` MP4
+  - diagnostics redaction
+  - CLI
+- Not run: real Claude, sherpa-onnx TTS/ASR models, and Docker. Real Claude calls were not made because no key is configured. Generated scene code is not executed.
+- Live check on macOS through the Vite proxy:
+  - real arXiv import of 1706.03762 (title, 8 authors, date, 15 pages)
+  - PDF upload and provenance rejection
+  - generation correctly blocked with 409 listing missing key, voice models and Docker
+  - console page rendered without page errors
+- `npm test` passed; production build passed; `npm run test:e2e`: 16 passed. The consumer UI still has no creation entry points.
+
+## 2026-12-11 Qwen provider
+
+- Added `llm_qwen.py` (OpenAI-compatible Chat Completions), keyless server support, role-based models, readiness checks via `/v1/models`, the `qwen_reference_ko` preset and `tools/check_qwen.py`.
+- Backend tests: 59 passed (+9 in `test_qwen_provider.py`). Only the HTTP layer is faked; the path get_llm → QwenLLM → openai SDK → runner understand/storyboard was exercised.
+- Not yet run against a real Qwen server; the lab server is reachable only from the lab desktop.
