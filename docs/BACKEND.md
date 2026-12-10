@@ -210,3 +210,100 @@ Flow Map 논문의 동일한 제공 근거 목록을 재사용하고 대본부�
 검증을 통과한 출력만 `PYTHONPATH=backend .venv/bin/python backend/tools/export_reference_comparison.py --provider openai` (또는 `anthropic`)로 정적 웹 manifest에 등록한다. 이 명령은 원격 GitHub 배포를 하지 않는다. 원본 제공 영상은 유지하며 새 비교 영상을 같은 Flow Map 논문에 추가한다.
 
 현재 v2 비교 실행에서는 Windows Docker Desktop build/run 및 GPT/Claude 대본→음성→Manim→검토→합성→검증이 실제로 완료됐다. 비용, 시간 및 수동 보완 범위는 [Flow Map v2 보고서](experiments/flowmap-v2/README.md)를 참조한다.
+
+## 논문 입력 · 오류 진단 · 운영 콘솔 (2026-12-10)
+
+생성 모듈의 입력과 실패 진단을 보강했다. 기존 stage, contract, render kit, sandbox, 소비자 UI는 바꾸지 않았다.
+
+**논문 입력**
+- `POST /api/papers/import` `{arxiv}`: 다음 형식을 받는다. 결과는 `backend/data/papers/<id>/`에 캐시하고 DB `papers` 테이블에 등록한다.
+  - 지원 형식: `2401.12345`, `2401.12345v2`, `arXiv:…`, `arxiv.org/abs|pdf/…`
+  - 수집 내용: abs 메타데이터, PDF 페이지 텍스트, LaTeX 원문
+  - 카탈로그(`src/data/papers.json`)에 이미 있는 논문은 등록하지 않고 `catalogue: true`를 반환한다.
+- `POST /api/papers/upload?source_url=…&title=…` (body: raw PDF):
+  - 출처 URL은 필수다. 검사 항목: 40MB 이하, PDF 형식, 120쪽 이하, 텍스트 추출 가능(스캔본/OCR 미지원).
+  - ID는 `pdf-<sha256 앞 12자리>`이다.
+  - 제목은 사용자 입력, PDF 메타데이터, 첫 줄 순으로 정한다. 초록은 PDF 텍스트에서 그대로 발췌하며, 찾지 못하면 빈 값으로 둔다. 어떤 출처를 썼는지 `source_meta.json`에 기록한다.
+- `GET /api/papers`: 가져온 논문 목록.
+- `POST /api/papers/{id}/shorts`는 카탈로그와 가져온 논문 모두 받는다. 업로드 PDF job은 원격에서 다시 받지 않고 캐시를 사용한다.
+- `src/data/papers.json`은 수정하지 않는다. 가져온 논문의 Shorts는 소비자 피드(`publishedShorts`)에 합치지 않고 운영 콘솔에서만 재생한다.
+
+**실패 진단**
+- 실패한 job에는 `error.json`이 남는다. 담기는 내용: stage, 예외 타입, category, hint, 메시지, traceback.
+- 키는 마스킹한다. 이전 시도의 기록은 `error.previous.json`으로 보존한다.
+- category 목록: `config` · `source_not_found` · `source_fetch` · `source_parse` · `paper_too_large` · `llm_auth` · `llm_rate_limit` · `llm_api` · `llm_truncated` · `llm_output_invalid` · `visual_code_lint` · `renderer_unavailable` · `render` · `tts` · `compose`.
+- 메시지에 실제 원인을 포함하도록 고쳤다.
+  - LLM: 3회 실패 시 마지막 검증 문제를 포함한다.
+  - final render: stderr 마지막 줄을 포함한다.
+  - ffmpeg(compose/narration): stderr를 포함한다.
+- `GET /api/jobs/{id}/diagnostics`가 돌려주는 것:
+  - 오류 기록
+  - 완료된 stage
+  - preview/final 렌더 stderr
+  - `worker.log` 마지막 60줄(마스킹)
+
+**운영 콘솔**: dev 서버에서 `http://localhost:5173/generate.html`을 연다.
+- 기능: readiness, arXiv/PDF 가져오기, preset 선택 후 Generate, job 진행률, 실패 진단, `needs_review`/`published` 영상 인라인 재생.
+- 소비자 화면에는 링크하지 않으며 production build(GitHub Pages)에도 포함하지 않는다.
+
+**CLI** (`backend/`에서 `PYTHONPATH=.`):
+
+```bash
+../.venv/bin/python -m tools.generate_short --arxiv 2401.12345 --import-only            # 무료
+../.venv/bin/python -m tools.generate_short --pdf p.pdf --source-url https://… --import-only
+../.venv/bin/python -m tools.generate_short --arxiv 2401.12345 --until storyboard --yes # Claude 이해+대본만, 유료
+../.venv/bin/python -m tools.generate_short --arxiv 2401.12345 --preset reference_quality_ko --yes  # worker 큐에 등록
+```
+
+- `--until`: `data/probes/`에서 in-process로 실행한다. 생성된 코드는 실행하지 않으며 게시 큐에도 들어가지 않는다.
+- 전체 생성은 웹과 같은 SQLite queue와 worker(Docker 격리)를 사용한다.
+- 유료 호출은 `--yes`가 있어야 실행된다.
+
+## Qwen (OpenAI 호환 서버) 사용
+
+Claude API 없이 연구실 GPU 서버의 Qwen으로 생성할 수 있다. `pipeline/providers/llm_qwen.py`는 Chat Completions만 사용하므로 vLLM, SGLang, Ollama, 외부 호스팅 API 모두 주소만 바꿔 쓸 수 있다.
+
+`backend/.env`:
+
+```dotenv
+SS_QWEN_BASE_URL=http://<lab-gpu-host>:8000/v1   # 비우면 Qwen 비활성
+SS_QWEN_API_KEY=                                  # vLLM에 --api-key를 걸었을 때만
+SS_QWEN_MODEL=Qwen/Qwen3.5-9B                     # 서버 /v1/models의 id와 정확히 같아야 함
+SS_QWEN_CODE_MODEL=                               # 선택: visual_code 단계 전용(Coder 계열)
+SS_QWEN_VISION_MODEL=                             # 선택: visual_qa 단계 전용(VL 계열)
+```
+
+- 키가 없는 로컬 서버도 허용한다. readiness는 키 대신 `/v1/models` 응답과 요청한 모델이 실제로 떠 있는지 확인한다.
+- `qwen_reference_ko` preset은 `SS_QWEN_BASE_URL`이 있을 때만 목록에 나온다. 단계별 모델 배정:
+  - visual_code → `SS_QWEN_CODE_MODEL`
+  - visual_qa → `SS_QWEN_VISION_MODEL`
+  - 나머지 단계와, 위 둘이 비어 있을 때 → `SS_QWEN_MODEL`
+- Qwen3의 thinking은 기본으로 끈다(`SS_QWEN_THINKING=0`). 응답에 `<think>` 블록이 섞여 와도 제거한다.
+- `max_tokens`는 `SS_QWEN_MAX_OUTPUT_TOKENS`를 넘지 않는다. 입력과 출력 합이 vLLM의 `--max-model-len`을 넘으면 `llm_context`로 진단된다. 논문 전체가 들어가므로 32k 이상 컨텍스트를 권장한다.
+- visual_qa는 이미지 입력이 필요하다. 이미지를 못 읽는 모델이면 이 단계가 실패하고, 검증이 빠진 영상은 publish할 수 없다.
+- 무료 연결 점검: `cd backend && PYTHONPATH=. ../.venv/bin/python -m tools.check_qwen --image`. 서버 연결, 모델 목록, JSON 응답, 이미지 입력을 확인한다.
+- 이해·대본만 먼저 실행: `python -m tools.generate_short --arxiv <ID> --preset qwen_reference_ko --until storyboard --yes`
+
+## 연구실 Ubuntu 데스크탑 설치 순서
+
+Ubuntu는 Docker를 직접 쓰므로 Windows bridge가 필요 없다. 기본 `sandbox.py` 경로(network=none 등 동일한 격리)를 그대로 사용한다.
+
+```bash
+git clone https://github.com/wltschmrz/paper_reels.git && cd paper_reels && git checkout video
+# 시스템 패키지 (Manim/LaTeX/FFmpeg/폰트)
+sudo apt-get update && sudo apt-get install -y python3-venv ffmpeg texlive-latex-base texlive-latex-extra \
+  texlive-fonts-recommended dvisvgm libpango1.0-dev libcairo2-dev pkg-config fonts-noto-cjk build-essential
+# Docker (없다면) + 현재 사용자에 권한
+sudo apt-get install -y docker.io && sudo usermod -aG docker $USER   # 이후 재로그인
+# Python / Node
+python3 -m venv .venv && .venv/bin/pip install -r backend/requirements.txt
+npm ci                                   # Node 22
+# 로컬 TTS/ASR 모델, 렌더 이미지
+SS_MODELS_DIR="$PWD/backend/models" bash backend/tools/fetch_models.sh
+docker build -f backend/tools/Dockerfile.render -t scholarshorts-render:local backend
+# 설정
+cp backend/.env.example backend/.env    # SS_API_TOKEN 생성, SS_QWEN_BASE_URL 입력
+PYTHONPATH=backend .venv/bin/python -m pytest backend/tests -q
+```
+
+실행: 터미널 3개에서 API(`cd backend && ../.venv/bin/python -m uvicorn app.api:app --host 127.0.0.1 --port 8000`), worker(`cd backend && ../.venv/bin/python -m app.worker`), `npm run dev`를 띄운다. 그 다음 `http://localhost:5173/generate.html`의 Readiness가 비었는지 확인한다.
