@@ -16,7 +16,7 @@ What to extract
 - limitation: what the authors say is not covered
 - tension: contrasts the paper itself states, which make a story: an expectation the paper overturns ("alters the gradient, yet converges"), a regime where a result breaks ("gradient flow converges, gradient descent can diverge"), or a sweet spot ("only a specific range works"). Quote the sentence where the authors say it. 1–4 facts; none if the paper states none.
 
-Every fact needs source.kind, source.label (for example "Table 1", "Theorem 4", "Appendix C.1", "§3.3"), the page if known, and source.quote: a verbatim span of at most 30 words copied from the paper text that supports the fact. Use stable ids of the form kind.short_name (for example res.cifar.nfe1.p0.75).
+Every fact needs source.kind, source.label (for example "Table 1", "Theorem 4", "Appendix C.1", "§3.3"), the page if known, and source.quote: a verbatim span of at most 30 words copied from the paper text that supports the fact. Use stable ids of the form kind.short_name (for example result.<dataset>_<metric>).
 
 SCHEMA
 {{FACTSHEET_SCHEMA}}

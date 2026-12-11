@@ -16,7 +16,10 @@ def lint_scene(path: Path, sb: Storyboard) -> list[str]:
     spec = next((s for s in sb.scenes if s.scene_id == sid), None)
     if spec is None:
         return [f"{sid}: no storyboard scene"]
-    tree = ast.parse(path.read_text())
+    try:
+        tree = ast.parse(path.read_text())
+    except SyntaxError as e:
+        return [f"{sid}: Python syntax error at line {e.lineno}: {e.msg}"]
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for a in node.names:

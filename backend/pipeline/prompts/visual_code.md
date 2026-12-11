@@ -11,10 +11,15 @@ HARD RULES (checked by a linter and a renderer; violations are rejected)
 - Layout zones in frame units (frame is 4.5 wide, 8 tall, origin at center): header at y = 2.9 (drawn by scene_header); main visual between y = 2.45 and y = -1.0; optional footnote at y = -1.62 (size 9 to 10.5); subtitles at y = -2.3 (drawn by say); nothing below y = -2.8. Keep x within ±2.1. Wrap wide text with fitw(...).
 - Text sizes: titles 14–34, labels 10.5–14, footnotes 9–10.5. Never smaller than 9.
 - When a visual uses paper numbers or a paper setup, compute it from fact params; do not eyeball.
+- Show only numbers that a fact states. Do not put derived numbers on screen (ratios such as "1.9배", differences, percentages) unless a fact states that exact value.
 - Keep labels outside plotted trajectories and bar-value markers; enlarge one inset at a time instead of fitting multiple tiny charts beside the main diagram. Remove previous scene objects before showing a new explanatory graph.
 - Set card/rectangle fills explicitly to the background color before applying opacity to a group. Group set_opacity can turn previously unfilled rectangles into opaque white blocks. Use FadeOut for obsolete visuals instead of leaving translucent text behind new text.
 - In empirical bar charts, display only tested parameter values; do not label interpolated tracker values as experimental conditions.
 - Known Manim pitfalls: set_opacity on CurvedArrow or Arrow also fills it, use set_stroke(opacity=...) instead; always_redraw functions must not create new trackers; Transform between curves needs the same kind of mobject; DecimalNumber needs an updater to follow a ValueTracker.
+- M(...) has exactly one part per string you pass: eq = M("a", "+", "b") has eq[0], eq[1], eq[2] only. Never index past the last part; to color a term, pass it as its own string.
+- Only names you define or import exist. pal() gives FG, GRAY, MGRAY, DGRAY, YEL, TEAL, RED; the background color is self.C["BG"] (there is no global BG). Define every variable before any line that uses it, on every code path.
+- Inside M use plain LaTeX math only: no Korean, no Unicode symbols such as ×, −, τ written directly (use \times, -, \tau), no \text with non-ASCII.
+- Keep every object inside the frame: titles longer than about 10 Korean characters need size ≤ 24 or fitw(...). Place labels with next_to(..., buff ≥ 0.12) so they do not touch other text; never stack two texts at the same position.
 
 VISUAL GRAMMAR (platform-fixed; this is what made the reference short work)
 - One primary object per scene, centered in the visual zone. Everything else is a label attached to it.

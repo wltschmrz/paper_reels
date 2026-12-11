@@ -6,6 +6,7 @@ import os
 import hashlib
 from filelock import FileLock
 from pathlib import Path
+from pydantic import BaseModel
 
 from . import prompting
 from .contracts import (
@@ -22,7 +23,7 @@ from .contracts import (
 )
 from .providers.base import get_llm
 from .stages import compose, lint, narration, render
-from .validators import validate_storyboard
+from .validators import autofix_storyboard, salvage_storyboard, validate_storyboard
 
 STAGES = [
     ("ingest", 0.03),
@@ -97,23 +98,95 @@ def code_block(text):
     return m.group(1) if m else text
 
 
-def ask_json(ctx, stage, choice, system, user, model_cls, extra_check=None, tries=3):
-    llm, note = ctx.llm(stage, choice), ""
-    for _ in range(tries):
-        text, usage = llm.complete(system, user + note, max_tokens=32000 if stage == "storyboard" else 8000)
-        ctx.charge(stage, choice, usage)
+class QAReply(BaseModel):
+    issues: list[QAIssue] = []
+
+
+class OnscreenIssue(BaseModel):
+    scene_id: str
+    text: str = ""
+    note: str = ""
+
+
+class JudgeReply(BaseModel):
+    claim_verdicts: list[ClaimVerdict] = []
+    onscreen_issues: list[OnscreenIssue] = []
+
+
+def guided_kwargs(llm, model_cls, max_items=40):
+    """json_schema for providers that support guided decoding (vLLM/Qwen); nothing for others."""
+    return {"json_schema": bounded_schema(model_cls, max_items)} if getattr(llm, "guided_json", False) else {}
+
+
+def bounded_schema(model_cls, max_items=40):
+    """JSON schema for guided decoding with every list capped, so a model cannot loop on list items until the token limit."""
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("type") == "array":
+                node.setdefault("maxItems", max_items)
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+        return node
+    return walk(model_cls.model_json_schema())
+
+
+def storyboard_schema(fs):
+    """Guided-decoding schema for storyboards: claims and fact refs can only name real fact IDs and
+    every scene names what moves. Content rules (wording, numbers, length) stay with the validators;
+    forcing them in the grammar makes the model degenerate instead of rephrasing."""
+    schema = bounded_schema(Storyboard, max_items=16)
+    defs, ids = schema["$defs"], sorted(fs.ids())
+    # Length: a 60 s short is ~20 narrated lines (~3 s each). Capping the item counts keeps
+    # whole sentences; capping string lengths in the grammar would cut sentences mid-word.
+    schema["properties"]["scenes"]["maxItems"] = 7
+    defs["Scene"]["properties"]["lines"]["maxItems"] = 3
+    defs["Line"]["properties"]["claims"]["items"] = {"type": "string", "enum": ids}
+    visual = defs["VisualIntent"]
+    visual["properties"]["fact_refs"]["items"] = {"type": "string", "enum": ids}
+    visual["properties"]["moving"]["minLength"] = 3
+    visual["required"] = sorted(set(visual.get("required", [])) | {"moving"})
+    return schema
+
+
+def ask_json(ctx, stage, choice, system, user, model_cls, extra_check=None, tries=3, schema=None):
+    llm, note, last = ctx.llm(stage, choice), "", ""
+    guided = {"json_schema": schema or bounded_schema(model_cls)} if getattr(llm, "guided_json", False) else {}
+    # Our own GPU server costs nothing per call: allow more attempts, and let the model edit its
+    # previous answer instead of regenerating it (smaller models fix one problem, add another).
+    free = getattr(llm, "free_retry", False)
+    n, last_text = (max(tries, 6) if free else tries), ""
+    for attempt in range(n):
+        # Free local retries sample more loosely after the first try: at low temperature an edit
+        # request often returns the identical (still failing) answer.
+        temp = {"temperature": min(0.3 + 0.2 * attempt, 0.9)} if free and attempt else {}
+        text, usage = llm.complete(system, user + note, max_tokens=32000 if stage == "storyboard" else 8000, **guided, **temp)
+        try:
+            ctx.charge(stage, choice, usage)
+            last_text = text
+        except RuntimeError:
+            if not free:
+                raise  # paid providers: never retry a truncated reply automatically
+            note = "\n\nYOUR PREVIOUS OUTPUT WAS CUT OFF AT THE TOKEN LIMIT. Be concise: fewer and shorter items."
+            continue
         try:
             obj = model_cls.model_validate(first_json(text))
             problems = extra_check(obj) if extra_check else []
             if not problems:
                 return obj
-            note = (
-                "\n\nYOUR PREVIOUS OUTPUT FAILED THESE CHECKS, FIX THEM:\n"
-                + "\n".join(problems)
-            )
+            last = "\n".join(problems)
+            note = "\n\nYOUR PREVIOUS OUTPUT FAILED THESE CHECKS, FIX THEM:\n" + last
+            if free:
+                note = ("\n\nYOUR PREVIOUS OUTPUT:\n" + obj.model_dump_json() + "\n\nIT FAILED THESE CHECKS. Return the full "
+                        "corrected JSON, keeping everything that is fine and changing only what fixes them:\n" + last)
         except Exception as e:
+            last = f"invalid JSON: {e}"
             note = f"\n\nYOUR PREVIOUS OUTPUT WAS INVALID: {e}. Return valid JSON only."
-    raise RuntimeError(f"{stage}: no valid output after {tries} tries; last problems: {note.strip()[:1500]}")
+    if last_text and getattr(ctx, "job", None):
+        (ctx.job / f"{stage}_last_output.txt").write_text(last_text)  # for diagnosis; never used as a result
+    raise RuntimeError(f"{stage}: no valid output after {n} tries; last problems: {(last or note).strip()[:1500]}")
 
 
 def done(ctx, name):
@@ -151,8 +224,25 @@ def stage_ingest(ctx):
 
 
 def stage_understand(ctx):
-    from .stages.ingest import quote_errors
+    from .stages.ingest import quote_errors, snap_quotes, unverified_quotes
     from app.settings import DATA
+
+    snapped, dropped = [], []
+
+    def check(f):
+        # Quotes must stay verbatim: near-verbatim ones are snapped to the exact source text, and a
+        # few facts whose quote still cannot be found are removed rather than kept unverified.
+        snapped.extend(snap_quotes(f, paper))
+        bad = unverified_quotes(f, paper)
+        # Up to a third of the facts (at least 3) may be dropped, as long as 8 verified facts remain
+        # (PDF tables in particular cannot always be quoted as one contiguous span).
+        if bad and len(bad) <= max(3, len(f.facts) // 3) and len(f.facts) - len(bad) >= 8:
+            ids = {x.id for x in bad}
+            dropped[:] = [{"fact_id": x.id, "model_quote": x.source.quote, "dropped": True} for x in bad]
+            f.facts = [x for x in f.facts if x.id not in ids]
+        else:
+            dropped.clear()
+        return quote_errors(f, paper)
 
     paper = PaperDoc.model_validate_json((ctx.job / "paper.json").read_text())
     choice = ctx.preset.models.understand
@@ -174,8 +264,12 @@ def stage_understand(ctx):
                 s,
                 u,
                 FactSheet,
-                lambda f: quote_errors(f, paper),
+                check,
             )
+            kept = {f.id: f.source.quote for f in fs.facts}
+            log = [{"fact_id": i, "model_quote": old, "source_quote": new} for i, old, new in snapped if kept.get(i) == new] + dropped
+            if log:
+                (ctx.job / "quote_snaps.json").write_text(json.dumps(log, ensure_ascii=False, indent=1))
             fs.extractor = choice
             temp = path.with_suffix(".tmp")
             temp.write_text(fs.model_dump_json(indent=2))
@@ -186,13 +280,33 @@ def stage_understand(ctx):
 def stage_storyboard(ctx):
     fs = FactSheet.model_validate_json((ctx.job / "facts.json").read_text())
     s, u = prompting.storyboard(fs, ctx.preset.style)
-    check = lambda sb: [
-        f"{c.name}: {c.detail}"
-        for c in validate_storyboard(sb, ctx.preset.style, fs)
-        if not c.passed
-    ]
+    if getattr(ctx.llm("storyboard", ctx.preset.models.storyboard), "guided_json", False):
+        # The guided schema caps scenes/lines (storyboard_schema); say so up front, or the model
+        # plans more scenes and the grammar cuts off the last ones (often result/outro).
+        req = ", ".join(ctx.preset.style.narrative.required_sections)
+        u = u + (f"BUDGET: at most 7 scenes with at most 3 lines each. These sections are required: {req}. "
+                 "Plan them first; use one scene per section and spend leftover scenes only after all required ones.")
+
+    free = getattr(ctx.llm("storyboard", ctx.preset.models.storyboard), "free_retry", False)
+    calls, salvage_log = [0], []
+
+    def check(sb):
+        autofix_storyboard(sb)  # spelled-out TTS numbers and subtitle line breaks only
+        problems = [f"{c.name}: {c.detail}" for c in validate_storyboard(sb, ctx.preset.style, fs) if not c.passed]
+        calls[0] += 1
+        if problems and free and calls[0] >= 3:
+            # Local model keeps failing: try removing the offending lines / fixing citations.
+            trial = sb.model_copy(deep=True)
+            log = salvage_storyboard(trial, ctx.preset.style, fs)
+            if log and not [c for c in validate_storyboard(trial, ctx.preset.style, fs) if not c.passed]:
+                for i, scene in enumerate(trial.scenes):
+                    sb.scenes[i] = scene
+                salvage_log[:] = log
+                return []
+        return problems
+
     sb = ask_json(
-        ctx, "storyboard", ctx.preset.models.storyboard, s, u, Storyboard, check
+        ctx, "storyboard", ctx.preset.models.storyboard, s, u, Storyboard, check, schema=storyboard_schema(fs)
     )
     v = ctx.preset.style.visual
     sb.preset_id = ctx.preset.preset_id
@@ -203,6 +317,8 @@ def stage_storyboard(ctx):
         sb.render.theme,
     ) = v.subtitles, v.term_header, v.source_line, v.theme
     (ctx.job / "storyboard.json").write_text(sb.model_dump_json(indent=1))
+    if salvage_log:
+        (ctx.job / "storyboard_salvage.json").write_text(json.dumps(salvage_log, ensure_ascii=False, indent=1))
 
 
 def stage_narration(ctx):
@@ -235,9 +351,16 @@ def write_scene(ctx, scene, repair=""):
         cache_example=sum(s["visual"]["type"] == scene["visual"]["type"] for s in sb["scenes"]) > 1 or bool(repair)
     )
     path = ctx.job / "scenes" / f"{scene['scene_id']}.py"
-    for _ in range(3):
+    free = getattr(llm, "free_retry", False)
+    for _ in range(5 if free else 3):
         text, usage = llm.complete(s, u, max_tokens=12000)
-        ctx.charge("visual_code", choice, usage)
+        try:
+            ctx.charge("visual_code", choice, usage)
+        except RuntimeError:
+            if not free:
+                raise  # paid providers: never retry a truncated reply automatically
+            u += "\n\nYOUR PREVIOUS FILE WAS CUT OFF AT THE TOKEN LIMIT. Write a shorter scene: no repeated blocks, use loops."
+            continue
         path.write_text(code_block(text))
         issues = lint.lint_scene(path, Storyboard.model_validate(sb))
         if not issues:
@@ -268,20 +391,64 @@ def qa_scene(ctx, scene) -> list[QAIssue]:
     img = (
         ctx.job / "render" / "preview" / f"sheet_{scene['scene_id']}.png"
     ).read_bytes()
-    text, usage = ctx.llm("preview_qa", choice).complete(
-        s, u, images=[img], max_tokens=2000
-    )
+    llm = ctx.llm("preview_qa", choice)
+    text, usage = llm.complete(s, u, images=[img], max_tokens=2000, **guided_kwargs(llm, QAReply, 12))
     ctx.charge("preview_qa", choice, usage)
     return [QAIssue.model_validate(i) for i in first_json(text).get("issues", [])]
+
+
+SECTION_KO = {"hook": "질문", "background": "배경", "problem": "문제", "method": "방법", "theory": "이론",
+              "result": "결과", "limitation": "한계", "takeaway": "핵심", "outro": "정리"}
+
+
+def fallback_scene_code(scene) -> str:
+    """Plain scene with the same narration and subtitles, used only when generated code never rendered.
+    Section label plus one progress dot per line, inside the visual zone; passes lint like any scene."""
+    sid, ids = scene["scene_id"], [ln["line_id"] for ln in scene["lines"]]
+    label = SECTION_KO.get(scene["section"], scene["section"])
+    code = ["from render_kit import *", "from _shared import *", "", "",
+            f"class {sid}(Reel):",
+            "    # Fallback: the generated scene failed to render after every repair round.",
+            "    def construct(self):",
+            "        FG, GRAY, MGRAY, DGRAY, YEL, TEAL, RED = pal()",
+            "        h = self.scene_header()",
+            f"        tag = T({label!r}, 40, YEL, MEDIUM).move_to([0, 1.2, 0])",
+            f"        dots = VGroup(*[Dot(radius=0.07, color=DGRAY) for _ in range({len(ids)})]).arrange(RIGHT, buff=0.28).move_to([0, 0.1, 0])"]
+    for i, lid in enumerate(ids):
+        code.append(f"        self.say({lid!r})")
+        if i == 0:
+            code.append("        self.play(FadeIn(h), FadeIn(tag, shift=DOWN * 0.1), FadeIn(dots), run_time=0.4)")
+        code.append(f"        self.play(dots[{i}].animate.set_color(TEAL).scale(1.4), run_time=0.3)")
+    code.append("        self.finish()")
+    return "\n".join(code) + "\n"
+
+
+def short_error(err: str, limit=2500) -> str:
+    """Traceback tail without Rich box drawing, so a repair prompt shows the actual error.
+    For LaTeX failures Manim only names a log file; append that log's error lines."""
+    lines = [re.sub(r"[│╭╮╰╯─❱]+", " ", ln).rstrip() for ln in err.splitlines()]
+    out = "\n".join(ln for ln in lines if ln.strip())[-limit:]
+    m = re.search(r"(/\S+?\.log)", re.sub(r"\s*\n\s*", "", err)) if "latex error" in err.lower() else None
+    if m and Path(m.group(1)).is_file():
+        log = Path(m.group(1)).read_text(errors="replace").splitlines()
+        bad = [ln for i, ln in enumerate(log) if ln.startswith("!") or (i and log[i - 1].startswith("!"))]
+        tex = next((ln for ln in log if "\\begin{align" in ln or "\\(" in ln), "")
+        out += "\nLATEX ERROR:\n" + "\n".join(bad[:8]) + (f"\nin: {tex[:300]}" if tex else "")
+    return out
 
 
 def stage_preview_qa(ctx, max_repairs=2, vision_budget=2):
     sb = json.loads((ctx.job / "storyboard.json").read_text())
     by_id = {s["scene_id"]: s for s in sb["scenes"]}
+    # Our own GPU server costs nothing per call: more repair rounds before giving up on a scene.
+    free = getattr(ctx.llm("visual_code", ctx.preset.models.visual_code), "free_retry", False)
+    if free:
+        max_repairs = max(max_repairs, 5)
     todo, log, vision_used, bad = list(by_id), {}, {k: 0 for k in by_id}, {}
+    fallback = []
     for attempt in range(max_repairs + 1):
         reports, errors = render.run(ctx.job, "preview", only=todo)
-        bad = {sid: f"RENDER ERROR:\n{err}" for sid, err in errors.items()}
+        bad = {sid: f"RENDER ERROR:\n{short_error(err)}" for sid, err in errors.items()}
         for r in reports:
             rep = json.loads((ctx.job / "render" / f"report_{r.scene_id}.json").read_text())
             issues = [QAIssue(scene_id=r.scene_id, line_id=i["line_id"], severity="major", problem=i["problem"]) for i in rep.get("layout_issues", [])]
@@ -293,14 +460,26 @@ def stage_preview_qa(ctx, max_repairs=2, vision_budget=2):
             log[r.scene_id] = [i.model_dump() for i in issues]
             if issues:
                 bad[r.scene_id] = "REVIEW ISSUES:\n" + "\n".join(f"- [{i.severity}] {i.problem} -> {i.fix_hint}" for i in issues)
+        with open(ctx.job / "render" / "preview" / "repair_log.jsonl", "a") as f:
+            f.write(json.dumps({"attempt": attempt, "bad": {k: v[:1500] for k, v in bad.items()}}, ensure_ascii=False) + "\n")
         if not bad or attempt == max_repairs:
             break
         for sid, msg in bad.items():
             prev = (ctx.job / "scenes" / f"{sid}.py").read_text()
             write_scene(ctx, by_id[sid], repair=f"PREVIOUS CODE:\n{prev}\n\n{msg}")
         todo = list(bad)
+    broken = [sid for sid, msg in bad.items() if msg.startswith("RENDER ERROR")]
+    if free and broken:
+        for sid in broken:
+            (ctx.job / "scenes" / f"{sid}.py").write_text(fallback_scene_code(by_id[sid]))
+        reports, errors = render.run(ctx.job, "preview", only=broken)
+        fallback = [r.scene_id for r in reports]
+        for sid in fallback:
+            bad.pop(sid, None)
+            log[sid] = [{"scene_id": sid, "severity": "minor", "problem": "generated scene never rendered; replaced by fallback scene"}]
     (ctx.job / "render" / "preview" / "qa.json").write_text(json.dumps(
-        {"issues": log, "vision_calls": vision_used, "unresolved": list(bad)}, ensure_ascii=False, indent=1))
+        {"issues": log, "vision_calls": vision_used, "unresolved": list(bad), "fallback_scenes": fallback},
+        ensure_ascii=False, indent=1))
 
 
 def stage_final_render(ctx):
@@ -342,7 +521,8 @@ def stage_validate(ctx):
         Check(name="no_overrun", passed=not over, detail=str(over) if over else "")
     )
     qa = ctx.job / "render" / "preview" / "qa.json"
-    unresolved = json.loads(qa.read_text())["unresolved"] if qa.exists() else []
+    qa_log = json.loads(qa.read_text()) if qa.exists() else {}
+    unresolved = qa_log.get("unresolved", [])
     checks.append(
         Check(
             name="layout_qa",
@@ -350,6 +530,10 @@ def stage_validate(ctx):
             detail=str(unresolved) if unresolved else "",
         )
     )
+    if qa_log.get("fallback_scenes"):
+        # Informational: narration, subtitles and claims are unchanged; only the visual is plain.
+        checks.append(Check(name="fallback_scenes", passed=True,
+                            detail=f"plain fallback visual (generated code never rendered): {qa_log['fallback_scenes']}"))
     if not ctx.keys.get(ctx.preset.models.visual_qa.provider):
         checks.append(
             Check(
@@ -369,7 +553,8 @@ def stage_validate(ctx):
             for s in sb.scenes
         }
         s, u = prompting.judge(timeline, onscreen, fs)
-        text, usage = ctx.llm("validate", choice).complete(s, u, max_tokens=6000)
+        llm = ctx.llm("validate", choice)
+        text, usage = llm.complete(s, u, max_tokens=6000, **guided_kwargs(llm, JudgeReply, 60))
         ctx.charge("validate", choice, usage)
         out = first_json(text)
         report.claim_verdicts = [

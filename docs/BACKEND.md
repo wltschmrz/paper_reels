@@ -284,6 +284,56 @@ SS_QWEN_VISION_MODEL=                             # 선택: visual_qa 단계 전
 - 무료 연결 점검: `cd backend && PYTHONPATH=. ../.venv/bin/python -m tools.check_qwen --image`. 서버 연결, 모델 목록, JSON 응답, 이미지 입력을 확인한다.
 - 이해·대본만 먼저 실행: `python -m tools.generate_short --arxiv <ID> --preset qwen_reference_ko --until storyboard --yes`
 
+### 연구실 GPU 서버 구성 기록 (2026-12-11, frodo)
+
+서버: RTX 3090 24GB × 4 중 **0, 2, 3번만** 사용(1번은 사용 금지). conda env `vllm`(vLLM 0.35.0, torch 2.14+cu130), tmux 세션 `qwen`, 실행 스크립트 `~/qwen/serve.sh`, 로그 `~/qwen/serve.log`. 공인 IP이므로 `127.0.0.1:18000`에만 바인딩한다.
+
+최종 실행 명령(`~/qwen/serve.sh`가 펼치는 내용):
+
+```bash
+CUDA_VISIBLE_DEVICES=0,2,3 vllm serve Qwen/Qwen3-VL-32B-Instruct-FP8 \
+  --host 127.0.0.1 --port 18000 \
+  --tensor-parallel-size 1 --pipeline-parallel-size 3 \
+  --max-model-len 80000 --gpu-memory-utilization 0.92 --max-num-seqs 4 \
+  --limit-mm-per-prompt '{"image": 4, "video": 0}' --enable-prefix-caching
+# tmux에서: MODEL=Qwen/Qwen3-VL-32B-Instruct-FP8 MAXLEN=80000 bash ~/qwen/serve.sh
+```
+
+데스크탑 터널과 `.env`:
+
+```bash
+ssh -N -L 8001:localhost:18000 -p <ssh-port> <user>@<lab-server>
+```
+
+```dotenv
+SS_QWEN_BASE_URL=http://localhost:8001/v1
+SS_QWEN_MODEL=Qwen/Qwen3-VL-32B-Instruct-FP8
+SS_JOB_TIMEOUT_SEC=7200
+```
+
+worker 병렬 실행: `SS_WORKER_CONCURRENCY=3 ../.venv/bin/python -m app.worker` (기본 1).
+
+**모델 선택과 이유.** 5개 LLM 단계를 VL 모델 하나로 처리한다(visual_qa가 이미지 입력 필요).
+
+| 시도 | 결과 |
+|---|---|
+| Qwen3-VL-30B-A3B-Instruct-FP8, TP=2 (GPU 0,2), 64k | 동작. head 수(32/KV 4)가 2로 나뉨. 3장 TP는 불가. P2P 미지원이라 custom all-reduce 꺼짐. KV 98k 토큰 |
+| 같은 모델, PP=3 (GPU 0,2,3), 64k → 128k | 동작. KV 273k 토큰, 30k 프리필 4.1초·디코드 136 tok/s. 단 Manim 장면 코드 품질 부족: 7장면 중 3장면이 5회 수리 후에도 렌더 실패, 같은 오류(예: 오타 `MGRAy`)를 반복 반환 |
+| **Qwen3-VL-32B-Instruct-FP8 (dense), PP=3, 80k** | **채택.** understand를 첫 시도에 통과하고 대본 내용 정확도가 높음. 단일 스트림 24 tok/s, 4개 동시 91 tok/s(합계) |
+
+3090은 FP8 연산을 지원하지 않지만 vLLM이 FP8 가중치를 Marlin(W8A16) 커널로 실행한다. 8B 1장 대안은 시험하지 않았다(30B-A3B도 코드 품질이 부족했으므로 더 작은 모델은 제외).
+
+**컨텍스트 길이.** 80,000 토큰. 논문 전체가 들어가는 understand 프롬프트가 Flow Map 논문 기준 59.7k 토큰이고, 출력 8k와 수정 재시도(이전 출력 포함)까지 약 76k가 필요하다. 64k에서는 출력 공간이 5.8k만 남아 응답이 잘렸다. 32B는 KV 여유가 80.8k 토큰이라 98k/82k 설정은 기동 실패했다. 카탈로그 21편의 understand 프롬프트는 15k–61k 토큰이다. KV가 80k 하나 분량이라 긴 understand 요청은 동시에 1개씩 처리된다.
+
+**로컬 Qwen용 파이프라인 보강(키 없는 서버에서만 동작, 유료 공급자 경로는 그대로).**
+
+- JSON 단계(understand, storyboard, visual_qa, judge)는 vLLM guided decoding(`response_format: json_schema`)으로 문법상 유효한 JSON만 받는다. 목록 길이는 schema의 `maxItems`로 제한한다. storyboard는 claims/fact_refs를 실제 fact ID enum으로 묶고, 최대 7장면 × 3줄로 길이를 맞춘다. 내용 규칙(숫자, 길이, 표기)을 문법으로 강제하면 모델이 깨진 문자열을 내므로 검증기에 남긴다.
+- 무료 서버에서는 잘린 응답을 재시도하고(최대 6회), 검증 실패 시 이전 JSON과 문제 목록을 주어 고치게 한다.
+- 인용 검증: 원문과 공백·대소문자·인라인 수식 누락 정도만 다른 인용은 **원문의 정확한 구간으로 교체**한다. 그래도 원문에서 찾을 수 없는 인용이 소수면 해당 fact를 제거한다. 교체·제거 내역은 job의 `quote_snaps.json`에 남는다. 저장되는 모든 인용은 원문 그대로다.
+- 결정적 표시 보정: 한국어 TTS 숫자 읽기(`0.5`→`영 점 오`), 자막 줄바꿈, 잘못된 frame reuse 힌트 제거. 다른 문자 체계(키릴 문자 등)가 섞인 대본은 거절한다.
+- 장면 코드: 렌더 오류는 Rich 박스를 걷어내고 LaTeX 로그의 실제 오류를 붙여 최대 5회 수리한다. 끝까지 렌더되지 않는 장면은 같은 내레이션·자막의 단순 대체 장면으로 바꾸고 검증 보고서의 `fallback_scenes`에 표시한다.
+- 진단: 실패한 JSON 응답은 `<stage>_last_output.txt`, 수리 라운드별 오류는 `render/preview/repair_log.jsonl`에 남는다.
+
 ## 연구실 Ubuntu 데스크탑 설치 순서
 
 Ubuntu는 Docker를 직접 쓰므로 Windows bridge가 필요 없다. 기본 `sandbox.py` 경로(network=none 등 동일한 격리)를 그대로 사용한다.

@@ -1,4 +1,4 @@
-import json, os, signal, subprocess, sys, time
+import json, multiprocessing, os, signal, subprocess, sys, time
 from filelock import FileLock
 from . import db, service
 from .settings import DATA, ROOT
@@ -106,11 +106,29 @@ def main():
                     status="failed",
                     error="Worker interrupted; explicitly retry to resume",
                 )
-        print("ScholarShorts worker ready", flush=True)
+        # Optional parallel jobs (each supervised by its own forked process, which runs the job in a
+        # child process and sandbox containers). Useful with a local GPU server that batches
+        # concurrent requests; default 1 keeps the original single-job behaviour.
+        limit = max(1, int(os.getenv("SS_WORKER_CONCURRENCY", "1")))
+        print(f"ScholarShorts worker ready (concurrency {limit})", flush=True)
+        if limit == 1:
+            while True:
+                row = db.claim()
+                if row:
+                    execute(row)
+                else:
+                    time.sleep(1)
+        ctx = multiprocessing.get_context("fork")  # main process stays single-threaded
+        active = []
         while True:
-            row = db.claim()
+            for proc in [p for p in active if not p.is_alive()]:
+                proc.join()
+                active.remove(proc)
+            row = db.claim() if len(active) < limit else None
             if row:
-                execute(row)
+                proc = ctx.Process(target=execute, args=(row,), daemon=False)
+                proc.start()
+                active.append(proc)
             else:
                 time.sleep(1)
 

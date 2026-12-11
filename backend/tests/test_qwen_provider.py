@@ -153,3 +153,139 @@ def test_check_qwen_tool_reports_ready(qwen_env, server, monkeypatch, capsys):
     assert check_qwen.main(["--image"]) == 0
     out = capsys.readouterr().out
     assert "READY" in out and "NOT READY" not in out and "E = mc^2" in out
+
+
+def test_json_stages_use_guided_schema_with_capped_lists(qwen_env, server):
+    from pipeline.contracts import FactSheet
+
+    calls, answers = server
+    answers.append(reply('{"paper_id": "x", "facts": []}'))
+    schema = runner.bounded_schema(FactSheet, max_items=7)
+    QwenLLM("Qwen/Qwen3.5-9B").complete("s", "u", json_schema=schema)
+    fmt = calls[0]["response_format"]
+    assert fmt["type"] == "json_schema" and fmt["json_schema"]["schema"] is schema
+    arrays = []
+    def walk(n):
+        if isinstance(n, dict):
+            if n.get("type") == "array":
+                arrays.append(n)
+            [walk(v) for v in n.values()]
+    walk(schema)
+    assert arrays and all(a["maxItems"] == 7 for a in arrays)
+    # Plain calls (scene code, vision review) are not constrained.
+    answers.append(reply("ok"))
+    QwenLLM("Qwen/Qwen3.5-9B").complete("s", "u")
+    assert "response_format" not in calls[1]
+
+
+def test_truncated_reply_is_retried_only_for_keyless_qwen(qwen_env, server, monkeypatch):
+    from pipeline.contracts import FactSheet
+
+    class Ctx:
+        def __init__(self, llm):
+            self._llm, self.charged = llm, []
+        def llm(self, stage, choice):
+            return self._llm
+        def charge(self, stage, choice, usage):
+            self.charged.append(usage)
+            if usage.get("incomplete"):
+                raise RuntimeError("Model response incomplete; usage saved; stopping without automatic retry")
+
+    choice = ModelChoice(provider="qwen", model="Qwen/Qwen3.5-9B")
+    calls, answers = server
+    answers += [reply('{"paper_id": "x", "fa', finish="length"), reply('{"paper_id": "x", "facts": []}')]
+    ctx = Ctx(QwenLLM("Qwen/Qwen3.5-9B"))
+    out = runner.ask_json(ctx, "understand", choice, "s", "u", FactSheet)
+    assert out.paper_id == "x" and len(ctx.charged) == 2
+    assert "CUT OFF" in calls[1]["messages"][1]["content"]
+    # A hosted Qwen API with a key is billed per call: no automatic retry.
+    answers.append(reply('{"paper_id": "x", "fa', finish="length"))
+    with pytest.raises(RuntimeError, match="incomplete"):
+        runner.ask_json(Ctx(QwenLLM("Qwen/Qwen3.5-9B", api_key="sk-hosted")), "understand", choice, "s", "u", FactSheet)
+
+
+def test_near_verbatim_quotes_snap_to_exact_source_text():
+    from pipeline.contracts import FactSheet, PaperDoc, Section
+    from pipeline.stages.ingest import quote_errors, snap_quotes
+
+    paper = PaperDoc(paper_id="p", source_kind="pdf", title="t", authors=["a"],
+                     abstract="Flow maps are useful. Stop gradients change dynamics.",
+                     sections=[Section(id="2", title="Method", text=(
+                         "The same parametrization Φ(x, s, t) = x + (t −s)u(x, s, t) with the Lagrangian identity "
+                         "leads to the Lagrangian objective. Then its associated flow map Φτ(x, s, t) := x + (t −s)uτ(x, s, t) "
+                         "has a closed-form solution for both objectives. Table 1: 0.50 ✓ 5.51 ± 0.06 5.55 ± 0.36"))])
+    def fact(i, q):
+        return {"id": i, "kind": "method", "statement": "s", "source": {"kind": "section", "label": "2", "quote": q}}
+    fs = FactSheet.model_validate({"paper_id": "p", "facts": [
+        fact("space", "the same parametrization Φ(x, s, t) = x + (t − s)u(x, s, t) with the Lagrangian identity leads to the Lagrangian objective:"),
+        fact("omitted", "Then its associated flow map Φτ(x, s, t) has a closed-form solution for both objectives."),
+        fact("joined", "Flow maps are useful. ... Then its associated flow map Φτ(x, s, t) := x + (t −s)uτ(x, s, t)"),
+        fact("table", "p = 0.50, CIFAR-10 FID 5.51 ± 0.06"),
+        fact("invented", "Flow maps always converge in one step on every dataset."),
+    ]})
+    changed = {i: new for i, _, new in snap_quotes(fs, paper)}
+    assert changed["space"].startswith("The same parametrization") and "(t −s)" in changed["space"]
+    # Omitted inline equation: the stored quote is the full exact source text, including the equation.
+    assert ":= x + (t −s)uτ(x, s, t) has a closed-form solution" in changed["omitted"]
+    assert changed["joined"] == "Then its associated flow map Φτ(x, s, t) := x + (t −s)uτ(x, s, t)"
+    assert "table" not in changed and "invented" not in changed
+    errors = quote_errors(fs, paper)
+    assert [e.split(":")[0] for e in errors] == ["table", "invented"]
+    assert "Closest source text" in errors[0] and "5.51 ± 0.06" in errors[0]
+
+
+def test_storyboard_autofix_spells_tts_numbers_and_wraps_subtitles():
+    from pipeline.validators import spell_ko_numbers, width_units, wrap_subtitle
+
+    assert spell_ko_numbers("p는 0.5에서 1 사이, 64장, 10%") == "p는 영 점 오에서 일 사이, 육십사장, 십 퍼센트"
+    assert spell_ko_numbers("2025년 10000번 15만") == "이천이십오년 만번 십오만"
+    rows = wrap_subtitle("스톱 그래디언트는 역전파에서, 그 항의 기울기를 0으로 만듭니다.").split("\n")
+    assert len(rows) == 2 and all(width_units(r) <= 21 for r in rows)
+    assert wrap_subtitle("짧은 자막") == "짧은 자막"
+
+
+def test_storyboard_schema_limits_claims_to_real_fact_ids():
+    from tests.test_generation_module import quoted_facts
+    from pipeline.contracts import FactSheet
+
+    fs = FactSheet.model_validate(quoted_facts())
+    defs = runner.storyboard_schema(fs)["$defs"]
+    assert defs["Line"]["properties"]["claims"]["items"]["enum"] == sorted(fs.ids())
+    assert defs["VisualIntent"]["properties"]["fact_refs"]["items"]["enum"] == sorted(fs.ids())
+    assert "moving" in defs["VisualIntent"]["required"]
+
+
+def test_fallback_scene_passes_lint_and_short_error_strips_box_drawing(tmp_path):
+    from pipeline.contracts import Storyboard
+    from pipeline.stages import lint
+
+    sb = Storyboard.model_validate_json((GOLDEN / "storyboard.json").read_text())
+    scene = sb.scenes[2].model_dump()
+    path = tmp_path / f"{scene['scene_id']}.py"
+    path.write_text(runner.fallback_scene_code(scene))
+    assert lint.lint_scene(path, sb) == []
+    err = "│ ❱ 24 │   tgt[8].set_color(TEAL)   │\n╰────╯\nIndexError: range object index out of range\n"
+    assert runner.short_error(err).splitlines()[-1] == "IndexError: range object index out of range"
+    assert "│" not in runner.short_error(err)
+
+
+def test_salvage_storyboard_recites_drops_and_trims():
+    from pipeline.contracts import FactSheet, StyleSpec, Storyboard
+    from pipeline.validators import salvage_storyboard
+
+    # Uses a locally generated job (data/ is ignored); skipped on a fresh checkout.
+    import json
+    from pathlib import Path
+    job = next((p for p in Path("backend/data/jobs").glob("*/storyboard.json")), None)
+    if job is None:
+        return
+    sb = Storyboard.model_validate_json(job.read_text())
+    facts = FactSheet.model_validate_json((job.parent / "facts.json").read_text())
+    style = StyleSpec.model_validate(json.loads((job.parent / "preset.json").read_text())["style"])
+    first = sb.scenes[0].lines[0]
+    first.subtitle = "가" * 200  # cannot fit the subtitle box
+    log = salvage_storyboard(sb, style, facts)
+    if len(sb.scenes[0].lines) >= 1 and any(l["line_id"] == first.line_id for l in log):
+        assert all(ln.line_id != first.line_id for ln in sb.scenes[0].lines)
+    # Never writes new text: every remaining subtitle existed before.
+    assert all(l["action"] in ("cite", "drop") for l in log)

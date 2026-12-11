@@ -1,6 +1,6 @@
 """Bounded source ingestion (arXiv or an uploaded PDF); archive members are read, never extracted."""
 
-import datetime, hashlib, io, json, re, tarfile
+import datetime, difflib, hashlib, io, json, re, tarfile
 from pathlib import Path
 import httpx
 import pymupdf
@@ -56,7 +56,7 @@ def fetch(url, limit=40_000_000):
         return bytes(body)
 
 
-def ingest(arxiv_id, cache: Path, pdf_limit=40_000_000):
+def ingest(arxiv_id, cache: Path, pdf_limit=64_000_000):  # some arXiv PDFs with large figures are ~50 MB
     if not ID.fullmatch(arxiv_id):
         raise ValueError("Expected arXiv identifier, not arbitrary URL")
     cache.mkdir(parents=True, exist_ok=True)
@@ -198,11 +198,76 @@ def ingest_pdf(pdf: bytes, cache_root: Path, *, source_url: str, title: str | No
     return paper
 
 
+def _corpus(paper):
+    return re.sub(r"\s+", " ", paper.abstract + "\n" + "\n".join(s.text for s in paper.sections)).strip()
+
+
+def _anchor(corpus, q):
+    """Longest exact overlap between q and the corpus, as (corpus start of q's alignment, size)."""
+    m = difflib.SequenceMatcher(None, corpus, q, autojunk=False).find_longest_match(0, len(corpus), 0, len(q))
+    return m.a - m.b, m.size
+
+
+def snap_quotes(facts, paper, min_cover=0.9, max_stretch=1.5, min_piece=40):
+    """Replace near-verbatim quotes with the exact source text they were copied from.
+
+    Models copy passages with small differences from the PDF text layer (a dropped space in
+    "(t −s)", "The" vs "the", a final ":" vs "."), skip an inline equation or a middle sentence,
+    or join passages with "...". When at least min_cover of the quote's characters match, in
+    order, a source stretch at most max_stretch times the quote's length, the quote becomes that
+    exact source stretch (a verbatim superset of what the model quoted). A quote joined with "..."
+    is tried piece by piece and keeps its longest matching piece. Everything else is left alone
+    and still fails quote_errors, so every stored quote stays verbatim.
+    Returns [(fact_id, old_quote, new_quote)] for the facts it changed.
+    """
+    corpus = _corpus(paper)
+    loose, where = [], []  # corpus without whitespace, lower-cased, with positions back into corpus
+    for i, ch in enumerate(corpus):
+        if not ch.isspace():
+            low = ch.lower()
+            loose.append(low if len(low) == 1 else ch)
+            where.append(i)
+    loose = "".join(loose)
+
+    def locate(q):
+        key = "".join((c.lower() if len(c.lower()) == 1 else c) for c in q if not c.isspace())
+        k = loose.find(key) if key else -1
+        if k >= 0:
+            return corpus[where[k]: where[k + len(key) - 1] + 1]
+        start, size = _anchor(corpus, q)
+        if size < 20:
+            return None
+        lo = max(0, start - len(q) // 4)
+        window = corpus[lo: lo + int(len(q) * (max_stretch + 0.25))]
+        blocks = [b for b in difflib.SequenceMatcher(None, window.lower(), q.lower(), autojunk=False).get_matching_blocks() if b.size >= 3]
+        if not blocks or sum(b.size for b in blocks) < min_cover * len(q):
+            return None
+        span = window[blocks[0].a: blocks[-1].a + blocks[-1].size].strip()
+        return span if len(span) <= max_stretch * len(q) else None
+
+    changed = []
+    for fact in facts.facts:
+        q = re.sub(r"\s+", " ", fact.source.quote or "").strip()
+        if not q or q in corpus:
+            continue
+        pieces = [p.strip() for p in re.split(r"\s*(?:\.\.\.|…)\s*", q) if p.strip()]
+        candidates = [q] if len(pieces) == 1 else sorted((p for p in pieces if len(p) >= min_piece), key=len, reverse=True)
+        for cand in candidates:
+            span = locate(cand)
+            if span:
+                changed.append((fact.id, fact.source.quote, span))
+                fact.source.quote = span
+                break
+    return changed
+
+
+def unverified_quotes(facts, paper):
+    corpus = _corpus(paper)
+    return [f for f in facts.facts if not (q := re.sub(r"\s+", " ", f.source.quote or "").strip()) or q not in corpus]
+
+
 def quote_errors(facts, paper):
-    normalize = lambda s: re.sub(r"\s+", " ", s).strip()
-    corpus = normalize(
-        paper.abstract + "\n" + "\n".join(s.text for s in paper.sections)
-    )
+    corpus = _corpus(paper)
     errors = []
     if facts.paper_id != paper.paper_id:
         errors.append("paper_id does not match source")
@@ -210,8 +275,10 @@ def quote_errors(facts, paper):
         errors.append("duplicate fact IDs")
     if not facts.facts:
         errors.append("fact sheet is empty")
-    for fact in facts.facts:
-        quote = normalize(fact.source.quote or "")
-        if not quote or quote not in corpus:
-            errors.append(f"{fact.id}: source.quote must occur verbatim in source")
+    for fact in unverified_quotes(facts, paper):
+        q = re.sub(r"\s+", " ", fact.source.quote or "").strip()
+        start, size = _anchor(corpus, q) if q else (0, 0)
+        hint = f' Closest source text: "{corpus[max(0, start): max(0, start) + len(q) + 40]}"' if size >= 12 else ""
+        errors.append(f"{fact.id}: source.quote must be one contiguous span copied exactly from the source "
+                      f"(no paraphrase, no '...', no rebuilt table rows).{hint}")
     return errors
