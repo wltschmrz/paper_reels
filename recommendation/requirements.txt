@@ -1,0 +1,19 @@
+# ScholarShorts recommendation service. Python >= 3.11.
+# Install torch first with the build that matches your GPU/driver or CPU (https://pytorch.org);
+# `python -m venv --system-site-packages` reuses an existing system torch.
+torch>=2.3
+sentence-transformers>=3.0     # GTE-Large (thenlper/gte-large) paper embeddings
+transformers>=4.45
+scikit-learn>=1.4              # PCA-256 + per-user logistic regression
+openTSNE>=1.0                  # Scholar Map (t-SNE with transform() for new papers)
+numpy>=1.26
+requests>=2.31
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+pytest>=8                      # tests
+
+# Optional, for fast LLM labelling with Qwen/Qwen3.5-9B: vLLM pins its own torch build, so install it in a
+# SEPARATE environment and point SR_VLLM_PYTHON at its python (see README):
+#   python -m venv .venv_vllm && .venv_vllm/bin/pip install vllm
+# Without vLLM the label worker falls back to transformers.generate (much slower).
