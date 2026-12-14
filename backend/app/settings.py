@@ -35,6 +35,8 @@ def keys():
 
 # Which Qwen model serves which stage. Unset roles fall back to the main model.
 QWEN_ROLES = {"visual_code": "code", "visual_qa": "vision"}
+# Claude: understand/storyboard/visual_code use SS_ANTHROPIC_MODEL, the reviews SS_ANTHROPIC_REVIEW_MODEL.
+ANTHROPIC_ROLES = {"visual_qa": "review", "judge": "review"}
 
 
 def model_choices():
@@ -43,10 +45,12 @@ def model_choices():
         {
             "provider": "anthropic",
             "model": os.getenv("SS_ANTHROPIC_MODEL", "claude-opus-5-5"),
+            "role": "main",
         },
         {
             "provider": "anthropic",
             "model": os.getenv("SS_ANTHROPIC_REVIEW_MODEL", "claude-sonnet-5-5"),
+            "role": "review",
         },
         *qwen_choices(),
     ]

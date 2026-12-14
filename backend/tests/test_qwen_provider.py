@@ -289,3 +289,20 @@ def test_salvage_storyboard_recites_drops_and_trims():
         assert all(ln.line_id != first.line_id for ln in sb.scenes[0].lines)
     # Never writes new text: every remaining subtitle existed before.
     assert all(l["action"] in ("cite", "drop") for l in log)
+
+
+def test_claude_presets_use_env_models_per_stage_and_need_no_qwen(monkeypatch):
+    """Video generation runs on Claude alone: no Qwen server, model IDs from the environment."""
+    monkeypatch.delenv("SS_QWEN_BASE_URL", raising=False)
+    monkeypatch.setenv("SS_ANTHROPIC_MODEL", "claude-main-test")
+    monkeypatch.setenv("SS_ANTHROPIC_REVIEW_MODEL", "claude-review-test")
+    presets = {p["preset_id"]: p for p in service.builtin_presets()}
+    assert all(m["provider"] != "qwen" for p in presets.values() for m in p["models"].values())
+    claude = presets["reference_quality_ko"]
+    models = {s: claude["models"][s]["model"] for s in settings.LLM_STAGES}
+    assert models == {"understand": "claude-main-test", "storyboard": "claude-main-test", "visual_code": "claude-main-test",
+                      "visual_qa": "claude-review-test", "judge": "claude-review-test"}
+    service.validate_preset(Preset.model_validate(claude))
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    assert "ANTHROPIC API key not configured" in service.readiness(Preset.model_validate(claude))
+    assert not any("QWEN" in r for r in service.readiness(Preset.model_validate(claude)))
