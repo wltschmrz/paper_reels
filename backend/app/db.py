@@ -19,7 +19,8 @@ def connect():
           created_at REAL NOT NULL, updated_at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS presets (id TEXT PRIMARY KEY, document TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS shorts (id TEXT PRIMARY KEY, document TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS flags (id TEXT PRIMARY KEY, document TEXT NOT NULL);""")
+        CREATE TABLE IF NOT EXISTS flags (id TEXT PRIMARY KEY, document TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS papers (id TEXT PRIMARY KEY, document TEXT NOT NULL);""")
         yield c
         c.commit()
     except BaseException:
@@ -91,7 +92,7 @@ def claim():
 
 
 def store(table, id, doc):
-    assert table in ("presets", "shorts", "flags")
+    assert table in ("presets", "shorts", "flags", "papers")
     with connect() as c:
         c.execute(
             f"INSERT OR REPLACE INTO {table}(id,document) VALUES(?,?)",
@@ -100,6 +101,6 @@ def store(table, id, doc):
 
 
 def documents(table):
-    assert table in ("presets", "shorts", "flags")
+    assert table in ("presets", "shorts", "flags", "papers")
     with connect() as c:
         return [json.loads(r[0]) for r in c.execute(f"SELECT document FROM {table}")]

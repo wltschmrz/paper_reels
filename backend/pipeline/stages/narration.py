@@ -80,7 +80,7 @@ def run(job: Path):
         out = job / "audio" / f"{ln.line_id}.wav"
         sf.write(raw, x, sr, subtype="PCM_16")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-af", f"atempo={pace}", "-ar", "44100", "-ac", "1", str(out)],
-                       check=True)
+                       check=True, capture_output=True, text=True)
         y, ysr = sf.read(out)
         chars += len(ln.tts_text)
         lines[ln.line_id] = LineAudio(line_id=ln.line_id, path=f"audio/{ln.line_id}.wav", duration_sec=round(len(y) / ysr, 3),

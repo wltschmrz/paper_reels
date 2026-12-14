@@ -1,0 +1,57 @@
+.ops {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 32px 20px 80px;
+}
+.ops h1 {
+  font-size: 22px;
+}
+.ops h2 {
+  font-size: 15px;
+  margin: 28px 0 10px;
+}
+.ops section {
+  border-top: 1px solid var(--border);
+}
+.ops-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+.ops-row input:not([type="file"]) {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 8px 10px;
+}
+.ops-paper {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ops-blockers {
+  color: #b5533c;
+  font-size: 13px;
+}
+.ops-ok {
+  color: var(--teal);
+}
+.job-preview {
+  display: block;
+  width: 220px;
+  aspect-ratio: 9 / 16;
+  background: #000;
+  margin: 10px 0;
+}
+.job-diagnostics pre {
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 11px;
+  background: rgba(0, 0, 0, 0.05);
+  padding: 8px;
+}

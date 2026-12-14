@@ -1,4 +1,5 @@
 import type { Preset, Short } from "../types";
+import catalogue from "../data/papers.json";
 export type ModelChoice = {
   provider: string;
   model: string;
@@ -113,6 +114,52 @@ export function pipelinePreset(p: Preset, config: BackendConfig) {
     },
   };
 }
+const catalogueIds = new Set((catalogue as { id: string }[]).map((p) => p.id));
+// The consumer feed only shows shorts whose paper is in the shared catalogue; shorts of
+// imported (arXiv/PDF) papers stay in the owner generation console until the feed adopts them.
 export async function publishedShorts() {
-  return api<Short[]>("/shorts");
+  const all = await api<Short[]>("/shorts");
+  return all.filter((s) => catalogueIds.has(s.paperId.replace(/^arxiv:/, "")));
+}
+export type ImportedPaper = {
+  id: string;
+  title: string;
+  authors: string[];
+  abstract: string;
+  date: string | null;
+  url: string | null;
+  source: string;
+  pages: number | null;
+  catalogue?: boolean;
+};
+export type JobDiagnostics = {
+  status: string;
+  stage: string | null;
+  db_error: string | null;
+  error: {
+    stage: string;
+    category: string;
+    hint: string;
+    message: string;
+    error_type: string;
+  } | null;
+  artifacts: Record<string, boolean>;
+  render_errors: Record<string, string>;
+  log_tail: string;
+};
+export const importArxiv = (arxiv: string) =>
+  api<ImportedPaper>("/papers/import", { arxiv });
+export async function uploadPdf(file: File, sourceUrl: string, title: string) {
+  const q = new URLSearchParams({ source_url: sourceUrl, title });
+  const r = await fetch(`/api/papers/upload?${q}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/pdf" },
+    body: file,
+  });
+  const data = await r.json().catch(() => ({ detail: "Backend unavailable" }));
+  if (!r.ok)
+    throw new Error(
+      typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail),
+    );
+  return data as ImportedPaper;
 }
