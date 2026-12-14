@@ -37,6 +37,40 @@ GROUNDING = (
 )
 
 
+READER_CHARS = 4000  # reel transcript + moment + history, kept inside the prompt's reserve
+
+
+def reader_parts(context, history):
+    """The optional reader context: what the reader is watching and the earlier turns."""
+    out = {}
+    reel = (context or {}).get("reel") or {}
+    if reel.get("transcript"):
+        out["reel"] = (f"Title: {reel.get('title') or ''}\nNarration: " + reel["transcript"])[:2400]
+    m = reel.get("moment") or {}
+    if m.get("label"):
+        out["moment"] = f"The reader paused the video at {m['label']}" + (
+            f", where the narration says: \"{m['narration'][:600]}\"" if m.get("narration") else "") + "."
+    turns = [t for t in (history or []) if t.get("answer")][-3:]
+    if turns:
+        out["history"] = "\n".join(f"Q: {t['question'][:300]}\nA: {t['answer'][:500]}" for t in turns)
+    return out
+
+
+def reader_context(context, history):
+    parts = reader_parts(context, history)
+    if not parts:
+        return ""
+    s = ""
+    if "reel" in parts:
+        s += ("The reader is watching a short video about this paper. Its narration simplifies the paper; "
+              "the paper is authoritative.\n<video>\n" + parts["reel"] + "\n</video>\n")
+    if "moment" in parts:
+        s += parts["moment"] + "\n"
+    if "history" in parts:
+        s += "Earlier questions from this reader and your answers:\n" + parts["history"] + "\n"
+    return s[:READER_CHARS] + "\n"
+
+
 class QAEngine:
     def __init__(self, model, papers_dir, pipeline="verified", reserve_tokens=2000, column_summaries=True):
         assert pipeline in ("plain", "grounded", "verified")
@@ -55,7 +89,12 @@ class QAEngine:
             pdf = self.papers_dir / f"{paper_id}.pdf"
             if not pdf.exists():
                 raise FileNotFoundError(f"{pdf} is missing; run `npm run papers:sync` first")
-            doc = P.load(pdf)
+            try:
+                doc = P.load(pdf)
+            except Exception as e:  # corrupt or encrypted PDF
+                raise ValueError(f"{type(e).__name__}: {e}") from e
+            if not "".join(doc.pages).strip():
+                raise ValueError("the PDF has no extractable text (scanned?)")
             cells = [line for lines in doc.tables.values() for line in lines]
             checker = V.Checker("\n".join(doc.prose), len(doc.pages), cells)
             units = doc.units()
@@ -67,8 +106,10 @@ class QAEngine:
             self._papers = {paper_id: (doc, text, pages, checker, units)}  # one paper resident
         return self._papers[paper_id]
 
-    def _user(self, text, question, excerpts, feedback=""):
+    def _user(self, text, question, excerpts, feedback="", reader=""):
         parts = ["<paper>\n" + text + "\n</paper>\n"]
+        if reader:  # after the paper, so the cached paper prefix stays the same
+            parts.append(reader)
         if excerpts:
             parts.append("Passages and table cells from the paper that may be relevant:\n"
                          + "\n".join(f"- [p. {u.page}] {u.text}" for u in excerpts) + "\n")
@@ -90,8 +131,9 @@ class QAEngine:
             n += 1
         return n
 
-    def answer(self, paper_id, question):
+    def answer(self, paper_id, question, context=None, history=None):
         t0 = time.time()
+        reader = reader_context(context, history)
         doc, text, pages, checker, units = self._load(paper_id)
         excerpts = P.retrieve(units, question) if self.grounded else []
         if self.checks and self.column_summaries:
@@ -104,7 +146,7 @@ class QAEngine:
         attempts = []
         feedback = ""
         for attempt in range(2 if self.checks else 1):
-            ids = self.model.chat_ids(self.system, self._user(text, question, excerpts, feedback))
+            ids = self.model.chat_ids(self.system, self._user(text, question, excerpts, feedback, reader))
             prefill_s = self.model.use_prefix(paper_id, ids, prefix_len)
             raw, stats = self.model.generate(ids)
             claims = checker.claims(raw, question)  # reported for both pipelines
@@ -126,6 +168,7 @@ class QAEngine:
             "model_family": self.model.family,
             "pipeline": self.pipeline,
             "pages_in_context": f"{len(pages)}/{len(doc.pages)}",
+            "reader_context": sorted(k for k in ("reel", "moment", "history") if k in reader_parts(context, history)),
             "attempts": attempts,
             "seconds": round(time.time() - t0, 1),
         }
