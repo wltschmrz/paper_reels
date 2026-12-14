@@ -123,7 +123,10 @@ def qa_service(monkeypatch, tmp_path):
 
 def test_qa_service_answers_cached_papers_and_rejects_papers_without_pdf(qa_service):
     c, engine, _ = qa_service
-    assert c.get("/health").json() == {"ready": True, "model": "fake", "family": "test", "pipeline": "verified"}
+    health = c.get("/health").json()
+    assert {k: health[k] for k in ("ready", "model", "family", "pipeline")} == {
+        "ready": True, "model": "fake", "family": "test", "pipeline": "verified"}
+    assert "cuda" in health["gpu"]
     r = c.post("/answer", json={"paper_id": "9999.99999", "question": "q"})
     assert r.status_code == 404 and "no PDF cached" in r.json()["detail"]
     ctx = {"reel": {"title": "T", "transcript": "narration", "moment": {"t": 3, "label": "0:03"}}}

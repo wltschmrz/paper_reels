@@ -68,6 +68,15 @@ cd backend && ../.venv/bin/python -m app.worker
 cd recommendation && scripts/run_server.sh          # http://<host>:8618
 ```
 
+(2)~(4)는 한 번에 실행할 수도 있다. QA 서버로 가는 SSH 터널도 함께 연다. Ctrl+C로 모두 멈춘다. 로그는 `logs/`에 남는다.
+```bash
+QA_SSH="-p <ssh 포트> <user>@<gpu-server>" scripts/serve_all.sh
+```
+
+QA가 GPU를 쓰는지 확인: `curl http://127.0.0.1:8100/health`의 `gpu.weights_on`에 `0`, `1` 같은 GPU 번호가 나오고
+`gpu.devices[].allocated_gb`가 0보다 크면 모델이 GPU에 올라가 있다. LLaDA 로더는 층 하나라도 CPU에 놓이면 시작을 거부한다.
+질문하는 동안 GPU 서버에서 `watch -n1 nvidia-smi`로 사용률이 오르는지 본다.
+
 관리자 지정: `.env`에 `SR_ADMIN_EMAILS=you@lab.org`를 넣거나, 가입한 계정에 `python -m scholar_rec admin you@lab.org`를 실행한다.
 
 ## 3. 환경변수
@@ -87,6 +96,8 @@ recommendation (`recommendation/.env`, 예시 `recommendation/.env.example`):
 
 owner API (`backend/.env`):
 - Claude: `ANTHROPIC_API_KEY`, `SS_ANTHROPIC_MODEL`(이해·대본·코드), `SS_ANTHROPIC_REVIEW_MODEL`(visual_qa·judge)
+- `SS_ANTHROPIC_THINKING_HEADROOM`(기본 32000): Opus 5.5·Sonnet 5.5는 항상 사고(thinking)하고 그 토큰이 출력 한도에 포함된다. 단계별 출력 한도에 이 값을 더한다. 생성된 토큰만 과금되므로 한도를 올려도 비용은 늘지 않는다. 2026-12-14 시험에서 understand 단계가 8000 한도에 잘려 추가했다.
+- 실측 비용(2026-12-14, 2505.13447, `reference_quality_ko`: Opus 3단계 + Sonnet 검토): 약 $3.07, 21분, 검증 14/14 통과.
 - 그 밖: `SS_API_TOKEN`, `SS_JOB_TIMEOUT_SEC`
 - QA 서버 변수(`SS_QA_*`)는 `backend/.env.example`에 정리되어 있다.
 
