@@ -120,6 +120,9 @@ All settings are environment variables (put them in `.env`). The most relevant o
 | `SR_GROW_CATEGORIES`, `SR_GROW_MAX_PAPERS` | AI categories / 400000 | backfill scope (`""` = all categories) |
 | `SR_NOTABLE_MIN_CITATIONS` | 10000 | green "highly cited author" threshold |
 | `SR_QA_BACKEND`, `SR_REEL_GENERATOR`, `SR_REEL_TOKEN` | – | integration hooks (below) |
+| `SR_QA_URL`, `SR_QA_TOKEN`, `SR_QA_TIMEOUT_SEC` | – / – / 240 | QA model service (`scholar_rec.qa_client`) |
+| `SR_SS_URL`, `SR_SS_TOKEN`, `SR_REEL_PRESET`, `SR_REEL_AUTO_PUBLISH` | – / – / reference_quality_ko / 0 | video pipeline (`scholar_rec.reel_generator`) |
+| `SR_ADMIN_EMAILS`, `SR_REEL_SYNC_SEC`, `SR_REEL_BATCH_MAX` | – / 60 / 30 | who may start generation, job polling, batch cap |
 | `SR_LR_C`, `SR_LR_V`, `SR_LR_S`, `SR_N_RANDOM_NEG` | 0.1 / 0.8 / 5 / 5000 | recommender hyper-parameters |
 
 ## Command line
@@ -136,7 +139,7 @@ Run from `recommendation/` as `python -m scholar_rec <command>`:
 | `survey-pool`, `citations`, `notable` | top-cited survey pool, OpenAlex citation counts, highly cited authors |
 | `collect-archive`, `collect-day` | build an archive from scratch / fetch one day |
 | `demo-users`, `simulate` | demo accounts / synthetic-user evaluation |
-| `reels import-main \| scan \| add \| list`, `qa-pending` | reel and QA integration |
+| `reels import-main \| scan \| add \| list \| sync \| import-jobs \| generate-batch \| requests`, `qa-pending`, `admin` | reel and QA integration |
 
 ## Reels and QA integration
 
@@ -146,6 +149,14 @@ Run from `recommendation/` as `python -m scholar_rec <command>`:
 `data/reels/inbox/<arxiv id>/<name>.mp4` (with optional `.json`, `.jpg`, `.srt`) and run `reels scan` (also
 run daily). With `SR_REEL_GENERATOR=package.module:function`, the *Request a reel* button calls
 `function(paper) -> {"video": …, …}`. `reels import-main` registers the demo reels of the `main` branch.
+
+**Connected backends** (see `docs/INTEGRATED_SERVICE.md` at the repository root):
+`SR_QA_BACKEND=scholar_rec.qa_client:answer` asks the LLaDA2.1-mini paper Q&A service (`backend/qa/server.py`,
+`SR_QA_URL`) about any paper, sending its PDF URL, the reel transcript and moment and the earlier turns;
+`SR_REEL_GENERATOR=scholar_rec.reel_generator:submit` queues a Claude job on the video pipeline's owner API
+(`SR_SS_URL`, `SR_SS_TOKEN`) and registers the reel once the validated video is published. Only admins
+(`SR_ADMIN_EMAILS`, or `python -m scholar_rec admin <email>`) start generation; papers with a reel or an active
+job are not generated again. `reels sync | import-jobs | generate-batch --file F --yes | requests` manage jobs.
 
 **QA** (`scholar_rec/qa.py`): set `SR_QA_BACKEND=package.module:function`. It is called as
 `function(question, context, history)` and returns a string or `{"answer": …, "sources": […]}`. `context`
