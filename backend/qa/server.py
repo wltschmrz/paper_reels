@@ -72,11 +72,30 @@ class Ask(BaseModel):
     history: list[Turn] = Field(default_factory=list, max_length=20)
 
 
+def gpu_status(model=None) -> dict:
+    """Where the model's weights live and how much GPU memory this process holds (to confirm GPU use)."""
+    try:
+        import torch
+    except ImportError:
+        return {"cuda": False}
+    out = {"cuda": torch.cuda.is_available(), "devices": []}
+    for i in range(torch.cuda.device_count() if out["cuda"] else 0):
+        free, total = torch.cuda.mem_get_info(i)
+        out["devices"].append({"index": i, "name": torch.cuda.get_device_name(i),
+                               "allocated_gb": round(torch.cuda.memory_allocated(i) / 2**30, 2),
+                               "used_gb": round((total - free) / 2**30, 2), "total_gb": round(total / 2**30, 2)})
+    hf = getattr(getattr(model, "model", None), "hf_device_map", None)
+    if hf:
+        out["weights_on"] = sorted({str(d) for d in hf.values()})
+    return out
+
+
 @app.get("/health")
 def health():
     e = state.get("engine")
     return {"ready": e is not None, "model": e.model.name if e else None,
-            "family": e.model.family if e else None, "pipeline": e.pipeline if e else None}
+            "family": e.model.family if e else None, "pipeline": e.pipeline if e else None,
+            "gpu": gpu_status(e.model if e else None)}
 
 
 @app.post("/answer", dependencies=[Depends(caller)])
