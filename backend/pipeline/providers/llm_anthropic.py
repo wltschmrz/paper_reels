@@ -9,6 +9,12 @@ def text_blocks(value):
     return [dict(type='text', text=b.text, **({'cache_control': {'type': 'ephemeral'}} if b.cache else {})) for b in blocks if b.text]
 
 
+# Claude Opus 5.5 / Sonnet 5.5 always think, and thinking tokens count toward max_tokens. The stage
+# limits in runner.py size the visible answer, so add room for thinking on top (only generated tokens
+# are billed, so a higher cap costs nothing unless it is used).
+THINKING_HEADROOM = int(os.getenv('SS_ANTHROPIC_THINKING_HEADROOM', '32000'))
+
+
 class AnthropicLLM:
     def __init__(self, model, api_key, temperature=None):
         self.client = anthropic.Anthropic(api_key=api_key, timeout=600, max_retries=0,
@@ -24,7 +30,7 @@ class AnthropicLLM:
         content = cached + imgs + fresh
         if sum('cache_control' in b for b in sys + content) > 4:
             raise ValueError('Anthropic supports at most four cache breakpoints')
-        with self.client.messages.stream(model=self.model,max_tokens=max_tokens,system=sys,messages=[{'role':'user','content':content}]) as stream:
+        with self.client.messages.stream(model=self.model,max_tokens=max_tokens+THINKING_HEADROOM,system=sys,messages=[{'role':'user','content':content}]) as stream:
             r = stream.get_final_message()
         u = r.usage
         return ''.join(b.text for b in r.content if b.type=='text'), {
