@@ -199,6 +199,9 @@ GEN_SCRIPT = COMMON + textwrap.dedent('''
     res = reels.import_jobs()
     assert res["registered"] == ["gen_" + "f" * 12] and res["skipped"] == [jid], res
     assert reels.import_jobs()["registered"] == []
+    from scholar_rec import paper_ids
+    assert [paper_ids.from_backend(x) for x in ("2610.20674", "arxiv:2610.20674", "arXiv:2610.20674v3", "pdf-0123456789ab")] \
+        == ["arxiv:2610.20674"] * 3 + [None]
     print("OK")
 ''')
 
