@@ -5,9 +5,7 @@ from fastapi import FastAPI, Depends, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from pipeline.contracts import Preset, ValidationReport
-from . import db, service
-from . import settings
-from . import db, service, papers as paper_registry
+from . import db, service, settings, papers as paper_registry
 from pipeline import diagnostics
 from .settings import ROOT, DATA, API_TOKEN, LLM_STAGES, keys, model_choices
 
