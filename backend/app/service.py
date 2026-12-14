@@ -55,7 +55,7 @@ def readiness(preset=None):
 
 def builtin_presets():
     """Repository presets with each LLM stage mapped to the server-configured model."""
-    from .settings import QWEN_ROLES
+    from .settings import ANTHROPIC_ROLES, QWEN_ROLES
 
     configured = model_choices()
     out = []
@@ -67,7 +67,8 @@ def builtin_presets():
         for stage in LLM_STAGES:
             provider = p["models"][stage]["provider"]
             options = [c for c in configured if c["provider"] == provider]
-            role = QWEN_ROLES.get(stage) if provider == "qwen" else None
+            roles = {"qwen": QWEN_ROLES, "anthropic": ANTHROPIC_ROLES}.get(provider, {})
+            role = roles.get(stage, "main" if provider == "anthropic" else None)
             pick = next((c for c in options if c.get("role") == role), options[0])
             p["models"][stage] = {"provider": pick["provider"], "model": pick["model"], "params": {}}
         out.append(p)
