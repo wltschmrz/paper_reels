@@ -6,6 +6,18 @@
 
 제품 의도와 브레인스토밍 정리: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). 구조 및 후속 backend 계획: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## 통합 서비스 (integration 브랜치)
+
+추천(`recommendation/`), 논문 QA(`backend/qa/`, LLaDA2.1-mini), 영상 생성(`backend/app` + `backend/pipeline`, Claude)을
+하나의 웹사이트로 묶었다. 사용자 화면은 recommendation 웹(포트 8618)이고, QA 모델 서버와 영상 생성 worker는 별도
+프로세스로 내부에서 호출된다.
+
+- 설치·실행·환경변수·배포 점검: [docs/INTEGRATED_SERVICE.md](docs/INTEGRATED_SERVICE.md)
+- 통합 계획과 브랜치 분석: [docs/INTEGRATION_PLAN.md](docs/INTEGRATION_PLAN.md)
+- 환경변수 예시: `recommendation/.env.example`, `backend/.env.example`
+
+아래의 Vite 앱(포트 5173)은 21편 카탈로그 프로토타입과 owner 운영 콘솔(`generate.html`)로 남아 있다.
+
 ## 로컬 실행
 
 Node.js 22 기준.
