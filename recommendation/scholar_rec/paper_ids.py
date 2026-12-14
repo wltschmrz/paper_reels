@@ -31,9 +31,11 @@ def backend_key(paper_id: str) -> str:
 
 
 def from_backend(backend_id: str) -> str | None:
-    """Recommendation ID of a video-pipeline paper ID (None for uploaded PDFs, which need a lookup)."""
-    if ARXIV_NEW.fullmatch(backend_id):
-        return "arxiv:" + backend_id
+    """Recommendation ID of a video-pipeline paper ID (None for uploaded PDFs, which need a lookup).
+    Storyboards may carry the 'arxiv:' prefix and a version, so both are accepted."""
+    bare = re.sub(r"v\d+$", "", re.sub(r"^arxiv:", "", (backend_id or "").strip(), flags=re.I))
+    if ARXIV_NEW.fullmatch(bare):
+        return "arxiv:" + bare
     return None
 
 
