@@ -99,18 +99,111 @@ def test_questions_are_forwarded_and_internals_dropped(client, monkeypatch):
     assert seen == {"url": "http://qa.local/answer", "body": {"paper_id": "2610.20674", "question": "Why?"}}
 
 
-def test_qa_service_rejects_unknown_papers_and_answers_known_ones(monkeypatch):
-    class FakeEngine:
-        model = type("M", (), {"name": "fake", "family": "test"})()
+class FakeEngine:
+    model = type("M", (), {"name": "fake", "family": "test"})()
+    pipeline = "verified"
 
-        def answer(self, paper_id, question):
-            return {"paper_id": paper_id, "answer": f"ok: {question}"}
+    def __init__(self):
+        self.calls = []
 
-    monkeypatch.setitem(qa_server.state, "engine", FakeEngine())
-    c = TestClient(qa_server.app)  # no lifespan: the fake engine stands in for the model
-    assert c.get("/health").json() == {"ready": True, "model": "fake", "family": "test"}
-    assert c.post("/answer", json={"paper_id": "9999.99999", "question": "q"}).status_code == 404
-    assert c.post("/answer", json={"paper_id": "2610.20674", "question": " q "}).json()["answer"] == "ok: q"
+    def answer(self, paper_id, question, context=None, history=None):
+        self.calls.append({"paper_id": paper_id, "context": context, "history": history})
+        return {"paper_id": paper_id, "answer": f"ok: {question}"}
+
+
+@pytest.fixture
+def qa_service(monkeypatch, tmp_path):
+    (tmp_path / "2610.20674.pdf").write_bytes(b"%PDF-1.5 cached")
+    monkeypatch.setenv("SS_QA_PAPERS", str(tmp_path))
+    monkeypatch.delenv("SS_QA_TOKEN", raising=False)
+    engine = FakeEngine()
+    monkeypatch.setitem(qa_server.state, "engine", engine)
+    return TestClient(qa_server.app), engine, tmp_path  # no lifespan: the fake engine stands in for the model
+
+
+def test_qa_service_answers_cached_papers_and_rejects_papers_without_pdf(qa_service):
+    c, engine, _ = qa_service
+    assert c.get("/health").json() == {"ready": True, "model": "fake", "family": "test", "pipeline": "verified"}
+    r = c.post("/answer", json={"paper_id": "9999.99999", "question": "q"})
+    assert r.status_code == 404 and "no PDF cached" in r.json()["detail"]
+    ctx = {"reel": {"title": "T", "transcript": "narration", "moment": {"t": 3, "label": "0:03"}}}
+    r = c.post("/answer", json={"paper_id": "2610.20674", "question": " q ", "context": ctx,
+                                "history": [{"question": "a", "answer": "b"}]})
+    assert r.json()["answer"] == "ok: q"
+    assert engine.calls[-1] == {"paper_id": "2610.20674", "context": ctx, "history": [{"question": "a", "answer": "b"}]}
+
+
+class FakeStream:
+    def __init__(self, status, chunks, url):
+        self.status_code, self.chunks, self.url = status, chunks, url
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def iter_bytes(self):
+        yield from self.chunks
+
+
+def test_qa_service_downloads_pdfs_of_any_paper_from_allowed_hosts(qa_service, monkeypatch):
+    c, _, papers = qa_service
+    seen = []
+
+    def stream(method, url, **kw):
+        seen.append(url)
+        if "broken" in url:
+            raise httpx.ConnectError("down")
+        if "slow" in url:
+            raise httpx.ReadTimeout("slow")
+        body = [b"<html>"] if "html" in url else [b"%PDF-1.7 ", b"body"]
+        return FakeStream(503 if "busy" in url else 200, body, url)
+
+    monkeypatch.setattr(httpx, "stream", stream)
+    r = c.post("/answer", json={"paper_id": "2501.00001", "question": "q", "pdf_url": "https://arxiv.org/pdf/2501.00001"})
+    assert r.status_code == 200 and (papers / "2501.00001.pdf").read_bytes() == b"%PDF-1.7 body"
+    c.post("/answer", json={"paper_id": "2501.00001", "question": "again", "pdf_url": "https://arxiv.org/pdf/2501.00001"})
+    assert seen == ["https://arxiv.org/pdf/2501.00001"]  # downloaded once, then cached
+    cases = {
+        "https://evil.example/x.pdf": 422,  # host not allowed
+        "http://arxiv.org/pdf/1": 422,  # not https
+        "https://arxiv.org/html/2": 422,  # not a PDF
+        "https://arxiv.org/broken": 502,
+        "https://arxiv.org/slow": 502,
+        "https://arxiv.org/busy": 502,
+    }
+    for i, (url, code) in enumerate(cases.items()):
+        r = c.post("/answer", json={"paper_id": f"p{i}", "question": "q", "pdf_url": url})
+        assert r.status_code == code, (url, r.json())
+        assert not (papers / f"p{i}.pdf").exists()
+    assert not list(papers.glob("*.part"))
+    assert c.post("/answer", json={"paper_id": "../etc", "question": "q"}).status_code == 422
+
+
+def test_qa_service_token_and_unloaded_model(qa_service, monkeypatch):
+    c, _, _ = qa_service
+    monkeypatch.setenv("SS_QA_TOKEN", "secret")
+    assert c.post("/answer", json={"paper_id": "2610.20674", "question": "q"}).status_code == 401
+    ok = c.post("/answer", json={"paper_id": "2610.20674", "question": "q"}, headers={"X-QA-Token": "secret"})
+    assert ok.status_code == 200
+    monkeypatch.delitem(qa_server.state, "engine")
+    r = c.post("/answer", json={"paper_id": "2610.20674", "question": "q"}, headers={"X-QA-Token": "secret"})
+    assert r.status_code == 503
+
+
+def test_reader_context_goes_after_the_paper_and_is_bounded():
+    from qa import engine as E
+
+    ctx = {"reel": {"title": "Flow maps", "transcript": "x " * 5000, "moment": {"label": "0:12", "narration": "the loss"}}}
+    hist = [{"question": f"q{i}", "answer": f"a{i}"} for i in range(5)] + [{"question": "pending", "answer": None}]
+    s = E.reader_context(ctx, hist)
+    assert len(s) <= E.READER_CHARS + 1 and "0:12" in s and "the loss" in s
+    assert "q4" in s and "q1" not in s and "pending" not in s  # last three answered turns only
+    assert E.reader_context(None, []) == ""
+    eng = E.QAEngine.__new__(E.QAEngine)
+    user = eng._user("PAPER", "Q?", [], reader="READER")
+    assert user.index("</paper>") < user.index("READER") < user.index("Question: Q?")
 
 
 def test_column_summary_lists_the_whole_column_sorted_with_extremes():
@@ -150,3 +243,52 @@ def test_verifier_flags_a_wrong_extreme_for_lowest_questions(checker):
     assert not all(x.found for x in c.claims("The lowest is p = 1.0 with 5.61 ± 0.20.", q))
     # a comparison sentence may cite a non-extreme value
     assert all(x.found for x in c.claims("It is lower than p = 1.0, which gives 5.61.", q))
+
+
+class CharModel:
+    """Stands in for LLaDA: one token per character, records prefill/generation calls."""
+
+    name, family, max_context, gen_length = "char", "test", 20000, 50
+
+    def __init__(self):
+        self.prefills, self.prompts = [], []
+        self.key = None
+
+    def tok(self, s):
+        return {"input_ids": list(s)}
+
+    def chat_ids(self, system, user):
+        return list(f"<s>{system}</s><u>{user}</u>")
+
+    def use_prefix(self, key, ids, n):
+        if self.key != (key, n):
+            self.key = (key, n)
+            self.prefills.append(key)
+        return 0.0
+
+    def generate(self, ids):
+        self.prompts.append("".join(ids))
+        return "The paper says the loss is bounded (Section 2).", {"answer_tokens": 9}
+
+
+def test_engine_answers_from_a_real_pdf_and_reuses_the_paper_prefix(tmp_path):
+    import pymupdf
+    from qa.engine import QAEngine
+
+    doc = pymupdf.open()
+    for text in ["1 Introduction\nWe study bounded losses.", "2 Method\nThe loss is bounded by one."]:
+        doc.new_page().insert_text((72, 72), text)
+    doc.save(tmp_path / "2501.00001.pdf")
+    model = CharModel()
+    eng = QAEngine(model, tmp_path)
+    ctx = {"reel": {"title": "Bounded", "transcript": "We explain the bound.", "moment": {"label": "0:05"}}}
+    a = eng.answer("2501.00001", "Is the loss bounded?", context=ctx, history=[{"question": "Hi", "answer": "Hello"}])
+    b = eng.answer("2501.00001", "Why?")
+    assert a["answer"].startswith("The paper says") and a["reader_context"] == ["history", "moment", "reel"]
+    assert b["reader_context"] == []
+    assert model.prefills == ["2501.00001"]  # the paper prefix is computed once for both questions
+    assert "We explain the bound." in model.prompts[0] and "0:05" in model.prompts[0]
+    assert "The loss is bounded by one." in model.prompts[0]
+    (tmp_path / "bad.pdf").write_bytes(b"%PDF-1.4 not really")
+    with pytest.raises(ValueError):
+        eng.answer("bad", "q")
