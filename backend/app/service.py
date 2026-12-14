@@ -18,7 +18,9 @@ def readiness(preset=None):
         [getattr(preset.models, s).model_dump() for s in LLM_STAGES] if preset else []
     )
     for provider in {c["provider"] for c in choices}:
-        if not keys().get(provider):
+        if provider == "qwen":
+            reasons += qwen_readiness({c["model"] for c in choices if c["provider"] == "qwen"})
+        elif not keys().get(provider):
             reasons.append(f"{provider.upper()} API key not configured")
     if not shutil.which("ffmpeg"):
         reasons.append("ffmpeg not installed")
@@ -49,6 +51,46 @@ def readiness(preset=None):
         except (OSError, subprocess.TimeoutExpired):
             reasons.append("Docker daemon unavailable")
     return reasons
+
+
+def builtin_presets():
+    """Repository presets with each LLM stage mapped to the server-configured model."""
+    from .settings import QWEN_ROLES
+
+    configured = model_choices()
+    out = []
+    for path in sorted((ROOT / "presets").glob("*.json")):
+        p = json.loads(path.read_text())
+        providers = {p["models"][stage]["provider"] for stage in LLM_STAGES}
+        if not providers <= {c["provider"] for c in configured}:
+            continue  # e.g. Qwen presets while SS_QWEN_BASE_URL is unset
+        for stage in LLM_STAGES:
+            provider = p["models"][stage]["provider"]
+            options = [c for c in configured if c["provider"] == provider]
+            role = QWEN_ROLES.get(stage) if provider == "qwen" else None
+            pick = next((c for c in options if c.get("role") == role), options[0])
+            p["models"][stage] = {"provider": pick["provider"], "model": pick["model"], "params": {}}
+        out.append(p)
+    return out
+
+
+def qwen_readiness(models=()):
+    """Qwen is usable when its server answers and serves the requested models."""
+    from .settings import qwen_url
+    import httpx
+
+    if not qwen_url():
+        return ["QWEN server not configured (SS_QWEN_BASE_URL in backend/.env)"]
+    key = keys()["qwen"]
+    try:
+        r = httpx.get(qwen_url() + "/models", timeout=5,
+                      headers={"Authorization": f"Bearer {key}"} if key != "EMPTY" else {})
+        r.raise_for_status()
+        served = {m.get("id") for m in r.json().get("data", [])}
+    except Exception as e:
+        return [f"QWEN server unreachable at {qwen_url()} ({type(e).__name__}); check VPN/SSH tunnel"]
+    missing = sorted(set(models) - served)
+    return [f"QWEN model not served: {m} (served: {', '.join(sorted(served))})" for m in missing]
 
 
 def validate_preset(preset):

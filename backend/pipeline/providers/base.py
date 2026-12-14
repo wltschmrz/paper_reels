@@ -40,4 +40,7 @@ def get_llm(choice, api_key: str):
     if choice.provider == "anthropic":
         from .llm_anthropic import AnthropicLLM
         return AnthropicLLM(choice.model, api_key, **choice.params)
+    if choice.provider == "qwen":
+        from .llm_qwen import QwenLLM
+        return QwenLLM(choice.model, api_key, **choice.params)
     raise ValueError(f"unknown llm provider {choice.provider}")
