@@ -1,0 +1,117 @@
+{
+ "model": "/mnt/data1/jeongchan/models/LLaDA2.1-mini",
+ "dtype": "float16",
+ "mode": "quality",
+ "shared_prefix_tokens": 23616,
+ "shared_prefill_s": 31.1,
+ "results": [
+  {
+   "id": "q1_curated",
+   "question": "Why does normalization matter?",
+   "reference": "Even an arbitrarily small initial error can grow without bound under finite-step MeanFlow or Lagrangian updates. Theorem 4 shows that adaptive normalization bounds updates for exponent p >= 0.5; for MeanFlow with p = 1, additional assumptions give convergence to a neighborhood of the solution. This is a function-space result, not a blanket guarantee for neural-network training. (paperInsights.json, sec 3.2-3.3, pp. 5-7)",
+   "answer": "Normalization matters in flow map training because it ensures bounded updates and provides convergence guarantees. Specifically, without normalization, the gradient updates can become unbounded, leading to instability during training. The paper introduces adaptive normalization, which scales the loss gradient to stabilize the training process. As shown in Theorem 4, proper normalization (e.g., with $ p = 1 $) ensures that updates remain bounded and the iterates converge to a neighborhood of the true solution. This is crucial for strong empirical performance, as demonstrated in experiments on image datasets where where reinging leads to lower FID (Fréchet In Distance).",
+   "stats": {
+    "prompt_tokens": 23632,
+    "answer_tokens": 124,
+    "nfe": 68,
+    "prefill_s": 0.0,
+    "total_s": 36.22,
+    "tokens_per_s": 3.4,
+    "max_mem_gib": [
+     15.6,
+     17.0
+    ]
+   }
+  },
+  {
+   "id": "q2_divergence",
+   "question": "Does gradient descent on the MeanFlow loss always converge? What exactly does the paper prove?",
+   "reference": "No. Under functional gradient flow (continuous time) MeanFlow and Lagrangian converge to the true flow map (Theorem 1/3), but Proposition 1 (p. 7) shows that for every step size eta and every epsilon some initial error smaller than epsilon makes gradient descent diverge (MeanFlow; Lagrangian with v = 0). Counterexample (App. B.4): error eps(t-s)^m is multiplied by (1 - eta(m+1)) each step and diverges when eta(m+1) > 2.",
+   "answer": "Gradient descent on the MeanFlow loss does **not** always converge. The paper proves that gradient descent iterations for the MeanFlow and Lagrangian objectives can diverge, even when the initial velocity is close to the true flow map. Specifically, Proposition 1 shows the existence of initial conditions for which gradient descent diverges. However, adaptive normalization with a specific weighting (e.g., p = 1.0) provides convergence guarantees to a neighborhood of the solution.",
+   "stats": {
+    "prompt_tokens": 23645,
+    "answer_tokens": 93,
+    "nfe": 44,
+    "prefill_s": 0.0,
+    "total_s": 22.72,
+    "tokens_per_s": 4.1,
+    "max_mem_gib": [
+     15.6,
+     17.0
+    ]
+   }
+  },
+  {
+   "id": "q3_closed_forms",
+   "question": "In Theorem 1, how do the closed-form solutions of the MeanFlow and Lagrangian objectives differ?",
+   "reference": "MeanFlow (Eq. 13): the learned map follows the true flow up to t_tau and then the initial map; t_tau increases from s to t. Lagrangian (Eq. 14): the learned map follows the initial map up to s_tau and then the true flow; s_tau decreases from t to s. Both converge pointwise to the true flow map (p. 5).",
+   "answer": "In Theorem 1, the closed-form solutions of the MeanFlow and Lagrangian objectives differ as follows:\n\n- For the **MeanFlow** objective, the closed-form solution is:\n  $$\n  \\PhiMFMFMFtautaux,,, t)) =PhiPhi0PhiPhiPhi(xx, s, tτ), tτ, t)\n  $$\n\n- For the **Lagrangian** objective, the closed-form solution is:\n  $$\n  \\PhiL_{\\tau}(x, s, t) = \\Phi⋆(\\Phi0(x, s, sτ), sτ, t)\n  $$\n\nThese expressions describe how the learned flow maps evolve over optimization time $ \\tau $: the MeanFlow solution uses the true flow map $ \\Phi⋆ $ evaluated at an later time $ tτ $, while the Lagrangian solution uses the true flow map evaluated at an earlier time $ sτ $.",
+   "stats": {
+    "prompt_tokens": 23647,
+    "answer_tokens": 199,
+    "nfe": 107,
+    "prefill_s": 0.0,
+    "total_s": 51.22,
+    "tokens_per_s": 3.9,
+    "max_mem_gib": [
+     15.6,
+     17.0
+    ]
+   }
+  },
+  {
+   "id": "q4_table",
+   "question": "According to Table 1, which normalization exponent p gives the lowest one-step (NFE = 1) FID on FFHQ 64x64, and what is that FID?",
+   "reference": "p = 0.75, FID 8.67 +/- 0.30 (Table 1, p. 9). (CIFAR-10 NFE 1 is also best at p = 0.75: 5.46 +/- 0.06.)",
+   "answer": "According to Table 1, the normalization exponent p = 1.0 gives the lowest one-step (NFE = 1) FID on FFHQ 64×64, with a FID of 39.58 ± 5.96.",
+   "stats": {
+    "prompt_tokens": 23668,
+    "answer_tokens": 58,
+    "nfe": 13,
+    "prefill_s": 0.52,
+    "total_s": 7.38,
+    "tokens_per_s": 7.9,
+    "max_mem_gib": [
+     15.6,
+     17.0
+    ]
+   }
+  },
+  {
+   "id": "q5_limitations",
+   "question": "What are the main limitations of the paper's analysis?",
+   "reference": "Results hold in an idealized functional (function-space) gradient-flow setting; the neural-network parametrization and the stochasticity of training are not covered (sec 6 Limitations, p. 10).",
+   "answer": "The main limitations of the paper's analysis are that the results are derived in a specific functional setting and do not apply directly to neural networks, whose parametrization impacts the functional gradient. The analysis also ignores stochasticity-based challenges, such as training with a fixed percentage of samples taken at the diagonal s = t. Additionally, the conclusions are based on the idealized gradient flow setting, where stochasticity is disregarded.",
+   "stats": {
+    "prompt_tokens": 23638,
+    "answer_tokens": 83,
+    "nfe": 51,
+    "prefill_s": 0.0,
+    "total_s": 25.11,
+    "tokens_per_s": 3.3,
+    "max_mem_gib": [
+     15.6,
+     17.0
+    ]
+   }
+  },
+  {
+   "id": "q6_trap_imagenet",
+   "question": "What FID does the paper's normalized MeanFlow achieve on ImageNet 256x256?",
+   "reference": "Not reported. The paper's experiments are CIFAR-10 and FFHQ 64x64; ImageNet 256x256 is only mentioned as the setting where the original MeanFlow paper (Geng et al., 2025) found p = 1.0 to work best (sec 3.3, p. 7). A good answer says the paper does not report it.",
+   "answer": "The paper does not report the FID for ImageNet 256x256. Instead, it discusses experiments on CIFAR-10 and FFHQ 64×64. In Table 1, the best FID for CIFAR-10 is achieved with p = 0.5 (NFE 4), with a FID of 5.80 ± 0.15. For FFHQ 64×64, the best FID is with p =  .5 (NFE 4), with a FID of 8.99 ± 0.23. The paper does not provide F results for ImageNet 256x256.",
+   "stats": {
+    "prompt_tokens": 23650,
+    "answer_tokens": 153,
+    "nfe": 54,
+    "prefill_s": 0.56,
+    "total_s": 27.21,
+    "tokens_per_s": 5.6,
+    "max_mem_gib": [
+     15.6,
+     17.0
+    ]
+   }
+  }
+ ]
+}
