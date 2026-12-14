@@ -60,6 +60,7 @@ export function mountReels(main, feed, h) {
       ${r ? '' : '<p class="small muted" style="margin-top:18px">No reel for this paper yet — its key sentence is shown instead.</p>'}`;
   }
 
+  const qaError = (m) => m.error || m.meta?.error || null;
   // QA panel. getVideo() returns the <video> of the current reel (or null).
   async function mountQA(box, p, getVideo, onSeek) {
     const r = reelOf(p), pid = p.id;
@@ -92,7 +93,7 @@ export function mountReels(main, feed, h) {
     drawMoment();
     const render = (msgs) => {
       thread.innerHTML = msgs.length ? msgs.map((m) => `<div class="qa-q">${m.t_sec != null ? `<button class="tbadge" data-seek="${m.t_sec}">${R.clock} ${fmtT(m.t_sec)}</button>` : ''}<p>${esc(m.question)}</p></div>
-        <div class="qa-a ${m.answer ? '' : 'pending'}"><b>${R.bot} ScholarShorts AI</b><p>${m.answer ? esc(m.answer) : 'Saved — this question will be answered once the QA model is connected.'}</p></div>`).join('')
+        <div class="qa-a ${m.answer ? '' : 'pending'}${!m.answer && qaError(m) ? ' failed' : ''}"><b>${R.bot} ScholarShorts AI</b><p>${m.answer ? esc(m.answer) : m.pendingReply ? 'Reading the paper… the first question on a paper can take a minute.' : qaError(m) ? `Could not answer: ${esc(qaError(m))} The question is saved and will be retried.` : 'Saved — this question will be answered once the QA model is connected.'}</p>${m.answer && m.meta?.model ? `<small class="muted">${esc(m.meta.model)}${m.meta.seconds ? ` · ${Math.round(m.meta.seconds)} s` : ''}${m.meta.unverified_removed ? ' · unverifiable claims removed' : ''}</small>` : ''}</div>`).join('')
         : `<div class="qa-empty">${R.bot}<p>${r ? 'Pause the reel at any moment and ask about it — or ask anything about the paper.' : 'Ask a question about the method, results or limitations.'}</p></div>`;
       thread.scrollTop = thread.scrollHeight;
       thread.querySelectorAll('[data-seek]').forEach((b) => (b.onclick = () => onSeek(+b.dataset.seek)));
@@ -106,8 +107,10 @@ export function mountReels(main, feed, h) {
       const t = r && moment.on ? (moment.t ?? (v ? v.currentTime : null)) : null;
       ta.value = ''; moment.t = null; drawMoment();
       const msgs = qaCache.get(pid);
-      msgs.push({ question: q, answer: null, t_sec: t }); render(msgs);
-      const res = await api('/qa', { method: 'POST', body: { paper_id: pid, reel_id: r?.id || null, question: q, t } });
+      msgs.push({ question: q, answer: null, t_sec: t, pendingReply: feed.qa_connected }); render(msgs);
+      let res;
+      try { res = await api('/qa', { method: 'POST', body: { paper_id: pid, reel_id: r?.id || null, question: q, t } }); }
+      catch (e) { res = { question: q, answer: null, t_sec: t, error: 'the server did not respond.' }; }
       msgs[msgs.length - 1] = res; if (box.isConnected) render(msgs);
     };
     ta.addEventListener('focus', freeze);
@@ -127,17 +130,22 @@ export function mountReels(main, feed, h) {
   async function requestReel(p, btn) {
     btn.disabled = true;
     const res = await api('/reels/request', { method: 'POST', body: { paper_id: p.id } });
-    p.reel_request = { status: res.status }; btn.textContent = 'Reel requested';
-    toast(res.generator ? 'Generating a reel…' : 'Request saved for the reel pipeline');
+    p.reel_request = { status: res.status, error: res.error }; btn.textContent = reqLabel(p.reel_request);
+    toast(res.message || (res.status === 'pending' ? 'Reel generation queued' : 'Request saved'));
   }
+  // Generation states (scholar_rec/reels.py): requested, pending, running, review, done, failed.
+  const reqLabel = (req) => !req ? (feed.can_generate ? 'Generate a reel' : 'Request a reel')
+    : ({ requested: 'Reel requested', pending: 'Queued for generation', running: `Generating…${req.progress ? ` ${Math.round(req.progress * 100)}%` : ''}`,
+         review: 'Generated · awaiting review', failed: 'Generation failed', done: 'Reel ready — reload', exists: 'Reel ready — reload' })[req.status] || 'Reel requested';
   const coverHtml = (p) => {
     const req = p.reel_request;
+    const retry = req && req.status === 'failed' && feed.can_generate;
     return `<div class="reel-cover"><div class="reel-cover-in">
       <span class="eyebrow">${esc(path(p).join(' › ') || p.primary_category || 'Paper')}</span>
       <h2>${esc(detex(p.title))}</h2>
       ${p.key_sentence ? `<blockquote>“${esc(detex(p.key_sentence))}”</blockquote>` : ''}
       <div class="reel-cover-foot"><span class="pill">${R.film} No reel yet</span>
-      <button class="btn sm" data-reqreel ${req ? 'disabled' : ''}>${req ? (req.status === 'failed' ? 'Generation failed' : 'Reel requested') : 'Request a reel'}</button></div></div></div>`;
+      <button class="btn sm" data-reqreel ${req && !retry ? 'disabled' : ''} ${req?.error ? `title="${esc(req.error)}"` : ''}>${retry ? 'Generation failed · retry' : reqLabel(req)}</button></div></div></div>`;
   };
 
   const playlistHtml = () => items.map((p, i) => `<button class="pl-item ${i === st.idx ? 'on' : ''}" data-jump="${i}" title="${esc(detex(p.title))}">

@@ -33,8 +33,13 @@ def main() -> None:
     sub.add_parser("demo-users", help="create demo accounts with synthetic preferences")
     sub.add_parser("survey-pool", help="add top-cited arXiv papers (OpenAlex) as the onboarding survey pool")
     sub.add_parser("citations", help="refresh OpenAlex citation counts of all arXiv papers")
-    rp = sub.add_parser("reels", help="reel integration: import demo reels from main, scan the inbox, register one")
-    rp.add_argument("action", choices=["import-main", "scan", "add", "list"])
+    rp = sub.add_parser("reels", help="reel integration: import demo reels from main, scan the inbox, register one, "
+                                      "follow/import video-pipeline jobs, queue generation")
+    rp.add_argument("action", choices=["import-main", "scan", "add", "list", "sync", "import-jobs", "generate-batch",
+                                       "requests"])
+    rp.add_argument("--file", help="generate-batch: text file with one paper ID per line")
+    rp.add_argument("--limit", type=int, help="import-jobs / generate-batch: at most this many (default SR_REEL_BATCH_MAX=30)")
+    rp.add_argument("--yes", action="store_true", help="generate-batch: confirm paid generation (Claude API)")
     rp.add_argument("--paper"); rp.add_argument("--video"); rp.add_argument("--title"); rp.add_argument("--thumbnail")
     rp.add_argument("--transcript", help="text or .srt file"); rp.add_argument("--style"); rp.add_argument("--lang")
     gp = sub.add_parser("grow", help="keep adding older arXiv papers (embed, label, map, citations) while the APIs allow")
@@ -49,6 +54,9 @@ def main() -> None:
     rs.add_argument("--src", default=None)
     rs.add_argument("--force", action="store_true", help="overwrite an existing database")
     sub.add_parser("qa-pending", help="answer stored questions with the connected QA backend (SR_QA_BACKEND)")
+    ad = sub.add_parser("admin", help="grant or revoke the right to start reel generation")
+    ad.add_argument("email")
+    ad.add_argument("--revoke", action="store_true")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -111,6 +119,23 @@ def main() -> None:
             tr = open(a.transcript).read() if a.transcript and os.path.exists(a.transcript) else a.transcript
             print(reels.register_reel(a.paper, a.video, title=a.title, thumbnail=a.thumbnail, transcript=tr,
                                       style=a.style, lang=a.lang, source="cli"))
+        elif a.action == "sync":
+            print(json.dumps(reels.sync_generation()))
+        elif a.action == "import-jobs":
+            print(json.dumps(reels.import_jobs(a.limit), indent=1))
+        elif a.action == "generate-batch":
+            if not a.file:
+                ap.error("generate-batch needs --file")
+            ids = [l.split("#")[0].strip() for l in open(a.file) if l.split("#")[0].strip()]
+            if not a.yes:
+                ap.error(f"{len(ids)} papers: generation calls the paid Claude API; add --yes to confirm")
+            admin = {"id": None, "email": "cli", "is_admin": 1}
+            for row in reels.generate_batch(ids, admin, a.limit):
+                print(json.dumps(row, ensure_ascii=False))
+        elif a.action == "requests":
+            for r in db.get().execute("SELECT paper_id, status, stage, progress, job_id, error, updated_at FROM reel_requests "
+                                      "ORDER BY updated_at DESC"):
+                print(*[x if x is not None else "" for x in r], sep="\t")
         else:
             for r in db.get().execute("SELECT id, paper_id, title, video_url FROM reels ORDER BY created_at"):
                 print(*r, sep="\t")
@@ -128,6 +153,10 @@ def main() -> None:
             print(release.export_snapshot(Path(a.out) if a.out else rel))
         else:
             print(release.restore_snapshot(Path(a.src) if a.src else rel, force=a.force))
+    elif a.cmd == "admin":
+        with db.tx() as c:
+            n = c.execute("UPDATE users SET is_admin=? WHERE lower(email)=lower(?)", (0 if a.revoke else 1, a.email)).rowcount
+        print(f"{a.email}: {'revoked' if a.revoke else 'admin'}" if n else f"no user {a.email}")
     elif a.cmd == "qa-pending":
         from . import qa
         print(qa.answer_pending(), "questions answered")

@@ -168,6 +168,13 @@ def init() -> None:
     qcols = {r[1] for r in conn.execute("PRAGMA table_info(qa_messages)")}
     if "t_sec" not in qcols:  # moment of the reel the question refers to (seconds)
         conn.execute("ALTER TABLE qa_messages ADD COLUMN t_sec REAL")
+    if "is_admin" not in ucols:  # may start paid reel generation (also SR_ADMIN_EMAILS)
+        conn.execute("ALTER TABLE users ADD COLUMN is_admin INTEGER DEFAULT 0")
+    rcols = {r[1] for r in conn.execute("PRAGMA table_info(reel_requests)")}
+    for col, typ in (("job_id", "TEXT"), ("stage", "TEXT"), ("progress", "REAL"), ("requested_by", "INTEGER"),
+                     ("backend_paper_id", "TEXT"), ("preset_id", "TEXT")):  # video pipeline job (reel_generator.py)
+        if col not in rcols:
+            conn.execute(f"ALTER TABLE reel_requests ADD COLUMN {col} {typ}")
     cols = {r[1] for r in conn.execute("PRAGMA table_info(user_models)")}
     if "scale_neg" not in cols:
         conn.execute("ALTER TABLE user_models ADD COLUMN scale_neg REAL")
