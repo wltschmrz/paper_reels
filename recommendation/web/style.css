@@ -349,6 +349,8 @@ body.resizing-x video, body.resizing-y video { pointer-events: none; }
 .qa-q { align-self: flex-end; max-width: 88%; background: var(--teal); color: #fff; }
 .qa-q p, .qa-a p { margin: 0; white-space: pre-wrap; }
 .qa-a { align-self: flex-start; max-width: 92%; background: var(--surface); border: 1px solid var(--border2); }
+.qa-a.failed { border-color: #d9822b; }
+.qa-a small { display: block; margin-top: 4px; font-size: 11px; }
 .qa-a b { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--teal); margin-bottom: 3px; }
 .qa-a.pending p { color: var(--muted); font-style: italic; }
 .tbadge { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 4px; border: 0; border-radius: 999px; padding: 2px 8px; cursor: pointer;

@@ -88,6 +88,31 @@ FIELDS = [
 ]
 
 
+# --- integration with the QA model service and the video pipeline (README "Reels and QA integration") ---
+# QA model service (backend/qa/server.py on the GPU machine); used by scholar_rec.qa_client (SR_QA_BACKEND).
+QA_URL = os.environ.get("SR_QA_URL", "").rstrip("/")
+QA_TOKEN = os.environ.get("SR_QA_TOKEN", "")              # sent as X-QA-Token if the QA service sets SS_QA_TOKEN
+QA_TIMEOUT_S = float(os.environ.get("SR_QA_TIMEOUT_SEC", 240))  # first question on a paper includes PDF prefill
+# Video pipeline owner API (backend/app/api.py) + its worker; used by scholar_rec.reel_generator (SR_REEL_GENERATOR).
+SS_URL = os.environ.get("SR_SS_URL", "").rstrip("/")
+SS_TOKEN = os.environ.get("SR_SS_TOKEN", "")              # = SS_API_TOKEN of the owner API; server-side only
+REEL_PRESET = os.environ.get("SR_REEL_PRESET", "reference_quality_ko")
+REEL_AUTO_PUBLISH = os.environ.get("SR_REEL_AUTO_PUBLISH", "0") == "1"  # publish jobs whose validation passed
+REEL_SYNC_S = int(os.environ.get("SR_REEL_SYNC_SEC", 60))
+REEL_BATCH_MAX = int(os.environ.get("SR_REEL_BATCH_MAX", 30))
+# Only these accounts (plus users.is_admin = 1) may start paid reel generation.
+ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("SR_ADMIN_EMAILS", "").split(",") if e.strip()}
+PDF_HOSTS = {h.strip().lower() for h in os.environ.get("SR_PDF_HOSTS", "arxiv.org,export.arxiv.org,openreview.net").split(",")
+             if h.strip()}
+
+
+def tmp_dir() -> Path:
+    """Scratch space for downloads (not served, unlike REELS_DIR)."""
+    d = DATA_DIR / "tmp"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
 def ensure_dirs() -> None:
     for d in (DATA_DIR, RAW_EMB_DIR, OUTBOX_DIR):
         d.mkdir(parents=True, exist_ok=True)

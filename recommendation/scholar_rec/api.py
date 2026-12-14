@@ -35,6 +35,9 @@ def _startup():
         stop = threading.Event()
         threading.Thread(target=pipeline.scheduler_loop, args=(stop,), daemon=True).start()
         log.info("daily scheduler enabled (%02d:00 KST)", config.DAILY_RUN_HOUR_KST)
+    if os.environ.get("SR_REEL_GENERATOR"):  # follow video-pipeline jobs without blocking requests
+        threading.Thread(target=reels.sync_loop, args=(threading.Event(),), daemon=True).start()
+        log.info("reel generation connected (%s), job sync every %d s", os.environ["SR_REEL_GENERATOR"], config.REEL_SYNC_S)
 
 
 # ------------------------------------------------------------------------------------ auth
@@ -119,7 +122,8 @@ def me(u: dict = Depends(current_user)):
             "email_days": json.loads(u["email_days"]), "email_enabled": bool(u["email_enabled"]),
             "min_score": u["min_score"], "max_papers": u["max_papers"], "weekly_email": bool(u["weekly_email"] if "weekly_email" in u.keys() else 1),
             "mail_hours": {"daily": config.DAILY_MAIL_HOUR_KST, "weekly": config.WEEKLY_MAIL_HOUR_KST}, "likes": n[0] or 0, "dislikes": n[1] or 0,
-            "seeds": n[2] or 0, "min_seeds": config.ONBOARD_MIN_SEEDS, "smtp_configured": bool(config.SMTP_HOST)}
+            "seeds": n[2] or 0, "min_seeds": config.ONBOARD_MIN_SEEDS, "smtp_configured": bool(config.SMTP_HOST),
+            "is_admin": reels.is_admin(dict(u))}
 
 
 # ------------------------------------------------------------------------------- serialise
@@ -501,7 +505,8 @@ def _weekly_feed(limit: int, week: str, u: dict) -> dict:
     return {"items": [{**by[i], "reason": "weekly", "reels": rl.get(i, []),
                        "reel_request": None if rl.get(i) else reels.request_status(i)} for i in order[:limit]],
             "week": wk["week_start"], "week_end": wk["week_end"],
-            "qa_connected": qa.backend_name() != qa.NOT_CONNECTED, "reel_generator": bool(os.environ.get("SR_REEL_GENERATOR"))}
+            "qa_connected": qa.backend_name() != qa.NOT_CONNECTED, "reel_generator": bool(os.environ.get("SR_REEL_GENERATOR")),
+            "can_generate": bool(os.environ.get("SR_REEL_GENERATOR")) and reels.is_admin(dict(u))}
 
 
 def _reels_feed(limit: int, digest: str, u: dict) -> dict:
@@ -523,7 +528,8 @@ def _reels_feed(limit: int, digest: str, u: dict) -> dict:
         return {"items": [{**papers[i], "reason": "digest" if i in day else "reel", "reels": rl.get(i, []),
                            "reel_request": None if rl.get(i) else reels.request_status(i)} for i in ids],
                 "digest": d, "qa_connected": qa.backend_name() != qa.NOT_CONNECTED,
-                "reel_generator": bool(os.environ.get("SR_REEL_GENERATOR"))}
+                "reel_generator": bool(os.environ.get("SR_REEL_GENERATOR")),
+            "can_generate": bool(os.environ.get("SR_REEL_GENERATOR")) and reels.is_admin(dict(u))}
     with_reel = [r[0] for r in c.execute("SELECT paper_id FROM reels GROUP BY paper_id ORDER BY MAX(created_at) DESC")]
     since = (datetime.utcnow() - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")
     trend = [r[0] for r in c.execute(
@@ -547,7 +553,8 @@ def _reels_feed(limit: int, digest: str, u: dict) -> dict:
     return {"items": [{**papers[i], "reason": reason[i], "reels": rl.get(i, []),
                        "reel_request": None if rl.get(i) else reels.request_status(i)} for i in ids],
             "qa_connected": qa.backend_name() != qa.NOT_CONNECTED,
-            "reel_generator": bool(os.environ.get("SR_REEL_GENERATOR"))}
+            "reel_generator": bool(os.environ.get("SR_REEL_GENERATOR")),
+            "can_generate": bool(os.environ.get("SR_REEL_GENERATOR")) and reels.is_admin(dict(u))}
 
 
 @app.get("/api/reels/paper/{pid:path}")
@@ -560,7 +567,17 @@ def request_reel(body: dict, u: dict = Depends(current_user)):
     pid = body.get("paper_id", "")
     if not db.get().execute("SELECT 1 FROM papers WHERE id=?", (pid,)).fetchone():
         raise HTTPException(404, "unknown paper")
-    return reels.request_reel(pid, u["id"])
+    return reels.request_reel(pid, dict(u))
+
+
+@app.get("/api/reels/requests")
+def reel_requests(u: dict = Depends(current_user)):
+    """Generation requests and their job state (admins only)."""
+    if not reels.is_admin(dict(u)):
+        raise HTTPException(403, "admins only")
+    rows = db.get().execute("SELECT r.*, p.title FROM reel_requests r LEFT JOIN papers p ON p.id=r.paper_id "
+                            "ORDER BY r.updated_at DESC LIMIT 200").fetchall()
+    return {"requests": [dict(r) for r in rows]}
 
 
 class ReelIn(BaseModel):
