@@ -97,6 +97,7 @@ QA_TIMEOUT_S = float(os.environ.get("SR_QA_TIMEOUT_SEC", 240))  # first question
 SS_URL = os.environ.get("SR_SS_URL", "").rstrip("/")
 SS_TOKEN = os.environ.get("SR_SS_TOKEN", "")              # = SS_API_TOKEN of the owner API; server-side only
 REEL_PRESET = os.environ.get("SR_REEL_PRESET", "reference_quality_ko")
+REEL_PROVIDERS = tuple(x.strip() for x in os.environ.get("SR_REEL_PROVIDERS", "anthropic").split(",") if x.strip())
 REEL_AUTO_PUBLISH = os.environ.get("SR_REEL_AUTO_PUBLISH", "0") == "1"  # publish jobs whose validation passed
 REEL_SYNC_S = int(os.environ.get("SR_REEL_SYNC_SEC", 60))
 REEL_BATCH_MAX = int(os.environ.get("SR_REEL_BATCH_MAX", 30))

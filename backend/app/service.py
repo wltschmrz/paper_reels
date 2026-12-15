@@ -69,7 +69,11 @@ def builtin_presets():
             options = [c for c in configured if c["provider"] == provider]
             roles = {"qwen": QWEN_ROLES, "anthropic": ANTHROPIC_ROLES}.get(provider, {})
             role = roles.get(stage, "main" if provider == "anthropic" else None)
-            pick = next((c for c in options if c.get("role") == role), options[0])
+            # Claude: keep the model the preset names when the server offers it (e.g. an all-Sonnet
+            # preset); otherwise, and for Qwen (code/vision roles), use the server's model for the role.
+            named = p["models"][stage].get("model") if provider == "anthropic" else None
+            pick = next((c for c in options if c["model"] == named), None) or next(
+                (c for c in options if c.get("role") == role), options[0])
             p["models"][stage] = {"provider": pick["provider"], "model": pick["model"], "params": {}}
         out.append(p)
     return out
