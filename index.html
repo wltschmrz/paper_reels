@@ -1,1 +1,13 @@
-<!doctype html><html lang="ko"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="theme-color" content="#f7f8fa"/><meta name="description" content="ScholarShorts — One paper, multiple perspectives. Discover research through abstracts and personalized short videos."/><title>ScholarShorts · Research, in perspective</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<!doctype html><html lang="ko"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="theme-color" content="#f7f8fa"/><meta name="description" content="ScholarShorts — One paper, multiple perspectives. Discover research through abstracts and personalized short videos."/><title>ScholarShorts · Research, in perspective</title><script>
+/* Live integrated server (recommendation, reels, QA) runs on a lab machine behind a Cloudflare tunnel.
+   public/live-server.json holds its URL. If it answers, open it; otherwise (or with ?static) stay on this static site. */
+(function(){
+  if (/[?&]static\b/.test(location.search)) return;
+  var t = new AbortController(); setTimeout(function(){ t.abort(); }, 4000);
+  fetch("live-server.json", {cache: "no-store"}).then(function(r){ return r.json(); }).then(function(c){
+    if (!c || !c.url) return;
+    return fetch(c.url, {mode: "no-cors", cache: "no-store", signal: t.signal})
+      .then(function(){ location.replace(c.url); });
+  }).catch(function(){});
+})();
+</script></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
