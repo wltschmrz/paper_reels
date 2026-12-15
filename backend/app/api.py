@@ -211,19 +211,32 @@ def validation(jid: str):
     return json.loads(p.read_text())
 
 
+class PublishRequest(BaseModel):
+    # The owner watched the video and publishes it although automatic checks failed; the note says why.
+    override: bool = False
+    note: str = Field("", max_length=500)
+
+
 @app.post("/api/jobs/{jid}/publish", dependencies=[Depends(owner)])
-def publish(jid: str):
+def publish(jid: str, body: PublishRequest | None = None):
+    body = body or PublishRequest()
     row = job(jid)
     if row["status"] != "needs_review":
         raise HTTPException(409, "Job is not ready for review")
     report = validation(jid)
     required = {"claims_judged", "layout_qa", "no_overrun", "narration_intelligible"}
     checks = report.get("checks", [])
-    if not required <= {c["name"] for c in checks} or any(
-        not c["passed"] or "skipped" in c.get("detail", "") for c in checks
-    ):
-        raise HTTPException(409, "Validation incomplete or failed; cannot publish")
+    names = {c["name"] for c in checks}
+    failed = [c["name"] for c in checks if not c["passed"] or "skipped" in c.get("detail", "")]
+    if not required <= names:  # an incomplete report is never overridable
+        raise HTTPException(409, "Validation incomplete; cannot publish")
+    if failed and not body.override:
+        raise HTTPException(409, "Validation failed; cannot publish (owner override needs override=true and a note)")
+    if failed and not body.note.strip():
+        raise HTTPException(422, "An override needs a note saying why the video is fine")
     short = service.frontend_short(jid, row["preset"])
+    if failed:
+        short.update(validation="owner_override", failedChecks=failed, reviewNote=body.note.strip())
     db.store("shorts", jid, short)
     db.update(jid, status="published", stage="publish", progress=1)
     return short

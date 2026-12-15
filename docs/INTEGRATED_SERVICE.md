@@ -89,7 +89,8 @@ recommendation (`recommendation/.env`, 예시 `recommendation/.env.example`):
 | `SR_QA_URL`, `SR_QA_TOKEN`, `SR_QA_TIMEOUT_SEC` | QA 서버 주소, `SS_QA_TOKEN`과 같은 값, 응답 대기 시간(기본 240초) |
 | `SR_REEL_GENERATOR=scholar_rec.reel_generator:submit` | 영상 생성 연결. 비우면 요청을 저장만 한다. |
 | `SR_SS_URL`, `SR_SS_TOKEN` | owner API 주소, `backend/.env`의 `SS_API_TOKEN`과 같은 값 |
-| `SR_REEL_PRESET` | 생성 preset (기본 `reference_quality_ko`). 모든 LLM 단계가 Claude여야 한다. |
+| `SR_REEL_PRESET` | 생성 preset (기본 `reference_quality_ko`). `reference_quality_ko_sonnet`은 5단계 모두 Sonnet이다. |
+| `SR_REEL_PROVIDERS` | preset의 LLM 단계에 허용할 provider (기본 `anthropic`). local Qwen 배치는 `anthropic,qwen` + `SR_REEL_PRESET=qwen_reference_ko`. |
 | `SR_REEL_AUTO_PUBLISH` | 1이면 검증을 통과한 job을 자동 게시한다. 0(기본)이면 owner가 운영 콘솔에서 검토한 뒤 게시한다. |
 | `SR_REEL_SYNC_SEC`, `SR_REEL_BATCH_MAX` | job 상태 확인 주기(60초), 일괄 처리 상한(30) |
 | `SR_ADMIN_EMAILS` | 유료 생성을 시작할 수 있는 계정 |
@@ -98,6 +99,8 @@ owner API (`backend/.env`):
 - Claude: `ANTHROPIC_API_KEY`, `SS_ANTHROPIC_MODEL`(이해·대본·코드), `SS_ANTHROPIC_REVIEW_MODEL`(visual_qa·judge)
 - `SS_ANTHROPIC_THINKING_HEADROOM`(기본 32000): Opus 5.5·Sonnet 5.5는 항상 사고(thinking)하고 그 토큰이 출력 한도에 포함된다. 단계별 출력 한도에 이 값을 더한다. 생성된 토큰만 과금되므로 한도를 올려도 비용은 늘지 않는다. 2026-12-14 시험에서 understand 단계가 8000 한도에 잘려 추가했다.
 - 실측 비용(2026-12-14, 2505.13447, `reference_quality_ko`: Opus 3단계 + Sonnet 검토): 약 $3.07, 21분, 검증 14/14 통과.
+- 실측(2026-12-14, `reference_quality_ko_sonnet`, 10편): 합계 $14.26, 편당 $1.11–1.75, 약 15분. 14/14 통과는 1편, 나머지는 주로 claims_judged 실패.
+- local Qwen(2026-12-14, frodo 3090 ×2): Qwen3-VL-32B-FP8은 2장에서 context가 약 27k라 논문을 다 못 읽는다. Qwen3-VL-30B-A3B-FP8을 TP2, 98k context로 띄웠다. 8편 편당 약 11분, 1편은 storyboard 재시도 후 성공. 7편 모두 layout_qa 실패.
 - 그 밖: `SS_API_TOKEN`, `SS_JOB_TIMEOUT_SEC`
 - QA 서버 변수(`SS_QA_*`)는 `backend/.env.example`에 정리되어 있다.
 
@@ -119,6 +122,7 @@ owner API (`backend/.env`):
 | `failed` | 생성 실패, 검증 실패, 준비 미비(예: API 키 없음). `error`에 이유가 있다. |
 
 - 게시된(검증 통과) job만 등록한다. 실패했거나 검증되지 않은 영상은 사용자에게 보이지 않는다.
+- 예외: owner가 영상을 보고 `POST /api/jobs/{id}/publish`에 `{"override": true, "note": "<이유>"}`를 보내면 점검에 실패한 영상도 게시된다. 메모가 없으면 422, 점검 보고서가 불완전하면 409. 게시본에는 `validation: owner_override`, `failedChecks`, `reviewNote`가 남는다.
 - 영상이 없는 논문에는 "No reel yet"만 표시한다. 가짜 영상으로 채우지 않는다.
 - 이미 영상이 있거나 생성 중인 논문은 다시 생성하지 않는다.
 - 생성은 웹 서버를 막지 않는다. 요청 처리는 job 등록까지만 하고, 상태 확인은 백그라운드 스레드가 맡는다.

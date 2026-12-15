@@ -54,15 +54,18 @@ def _call(method: str, path: str, **kw):
 
 
 def claude_preset(preset_id: str | None = None) -> dict:
-    """The server's preset (models already mapped to the configured Claude models); every LLM stage must be Claude."""
+    """The server's preset (models already mapped to the configured models). Every LLM stage must use a provider
+    in SR_REEL_PROVIDERS: Claude only by default; add qwen to run a batch on a local Qwen server."""
     want = preset_id or config.REEL_PRESET
     presets = _call("GET", "/api/presets").json()
     p = next((x for x in presets if x.get("preset_id") == want), None)
     if p is None:
         raise GenerationError(f"preset {want} not offered by the video pipeline")
-    other = [s for s in LLM_STAGES if p["models"][s]["provider"] != "anthropic"]
+    other = [s for s in LLM_STAGES if p["models"][s]["provider"] not in config.REEL_PROVIDERS]
     if other:
-        raise GenerationError(f"preset {want} must use Claude for every LLM stage (not for: {', '.join(other)})")
+        if config.REEL_PROVIDERS == ("anthropic",):
+            raise GenerationError(f"preset {want} must use Claude for every LLM stage (not for: {', '.join(other)})")
+        raise GenerationError(f"preset {want} uses a provider outside SR_REEL_PROVIDERS for: {', '.join(other)}")
     return p
 
 
