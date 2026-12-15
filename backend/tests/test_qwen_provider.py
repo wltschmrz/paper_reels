@@ -95,6 +95,18 @@ def test_keyless_server_and_role_models_map_into_presets(qwen_env, monkeypatch):
     assert {claude["models"][s]["provider"] for s in settings.LLM_STAGES} == {"anthropic"}
 
 
+def test_claude_presets_keep_named_models(monkeypatch):
+    monkeypatch.setenv("SS_ANTHROPIC_MODEL", "claude-opus-5-5")
+    monkeypatch.setenv("SS_ANTHROPIC_REVIEW_MODEL", "claude-sonnet-5-5")
+    presets = {p["preset_id"]: p for p in service.builtin_presets()}
+    models = lambda pid: {s: presets[pid]["models"][s]["model"] for s in settings.LLM_STAGES}
+    assert models("reference_quality_ko") == {"understand": "claude-opus-5-5", "storyboard": "claude-opus-5-5",
+                                              "visual_code": "claude-opus-5-5", "visual_qa": "claude-sonnet-5-5",
+                                              "judge": "claude-sonnet-5-5"}
+    assert set(models("reference_quality_ko_sonnet").values()) == {"claude-sonnet-5-5"}
+    service.validate_preset(Preset.model_validate(presets["reference_quality_ko_sonnet"]))
+
+
 def test_qwen_presets_hidden_without_server(monkeypatch):
     monkeypatch.delenv("SS_QWEN_BASE_URL", raising=False)
     ids = [p["preset_id"] for p in service.builtin_presets()]

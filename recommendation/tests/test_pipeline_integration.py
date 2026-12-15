@@ -192,6 +192,9 @@ GEN_SCRIPT = COMMON + textwrap.dedent('''
         G.claude_preset(); raise SystemExit("qwen preset accepted")
     except G.GenerationError as e:
         assert "must use Claude" in str(e)
+    config.REEL_PROVIDERS = ("anthropic", "qwen")  # opt in to a local Qwen batch
+    assert G.claude_preset()["preset_id"] == "qwen_reference_ko"
+    config.REEL_PROVIDERS = ("anthropic",)
     config.REEL_PRESET = "reference_quality_ko"
     # bulk import of published jobs is idempotent
     shorts["f" * 32] = {"id": "f" * 32, "paperId": "2501.00002", "title": "Pre-generated", "duration": 60,
