@@ -253,6 +253,7 @@ def visual_job(data, preset):
 
 
 def test_visual_code_stage_writes_lint_clean_scenes(data, preset, monkeypatch):
+    monkeypatch.setattr(runner, "SCENE_WORKERS", 1)  # FakeLLM answers in call order
     job, sb = visual_job(data, preset)
     codes = [f"```python\n{(GOLDEN / 'scenes' / f'{s.scene_id}.py').read_text()}```" for s in sb.scenes]
     fake = FakeLLM(codes)
@@ -263,7 +264,34 @@ def test_visual_code_stage_writes_lint_clean_scenes(data, preset, monkeypatch):
     assert (job / "scenes/S4.py").read_text() == (GOLDEN / "scenes/S4.py").read_text()
 
 
+def test_visual_code_writes_scenes_in_parallel(data, preset, monkeypatch):
+    import re, threading, time
+    job, sb = visual_job(data, preset)
+    code = {s.scene_id: (GOLDEN / "scenes" / f"{s.scene_id}.py").read_text() for s in sb.scenes}
+    active, peak, lock = [0], [0], threading.Lock()
+
+    class SceneLLM:
+        def complete(self, system, user, images=None, max_tokens=8000):
+            with lock:
+                active[0] += 1; peak[0] = max(peak[0], active[0])
+            time.sleep(0.05)
+            with lock:
+                active[0] -= 1
+            sid = re.search(r'"scene_id": ?"(S\d+)"', user).group(1)
+            return f"```python\n{code[sid]}```", {"input_tokens": 10, "output_tokens": 5}
+
+    monkeypatch.setattr(runner, "SCENE_WORKERS", 4)
+    monkeypatch.setattr(runner.Ctx, "llm", lambda self, stage, choice: SceneLLM())
+    ctx = runner.Ctx(job, {}, lambda e: None)
+    runner.stage_visual_code(ctx)
+    assert runner.done(ctx, "visual_code") and peak[0] > 1
+    assert all((job / "scenes" / f"{sid}.py").read_text() == c for sid, c in code.items())
+    usage = json.loads((job / "job.json").read_text())["usage"]
+    assert len(usage) == len(code)  # every parallel call charged once, job.json stays valid
+
+
 def test_visual_code_rejects_unsafe_code_and_reports_lint(data, preset, monkeypatch):
+    monkeypatch.setattr(runner, "SCENE_WORKERS", 1)
     job, _ = visual_job(data, preset)
     fake = FakeLLM(["import os\nos.system('curl x')"] * 3)
     monkeypatch.setattr(runner.Ctx, "llm", lambda self, stage, choice: fake)

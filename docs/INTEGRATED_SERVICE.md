@@ -101,6 +101,7 @@ owner API (`backend/.env`):
 - 실측 비용(2026-12-14, 2505.13447, `reference_quality_ko`: Opus 3단계 + Sonnet 검토): 약 $3.07, 21분, 검증 14/14 통과.
 - 실측(2026-12-14, `reference_quality_ko_sonnet`, 10편): 합계 $14.26, 편당 $1.11–1.75, 약 15분. 14/14 통과는 1편, 나머지는 주로 claims_judged 실패.
 - local Qwen(2026-12-14, frodo 3090 ×2): Qwen3-VL-32B-FP8은 2장에서 context가 약 27k라 논문을 다 못 읽는다. Qwen3-VL-30B-A3B-FP8을 TP2, 98k context로 띄웠다. 8편 편당 약 11분, 1편은 storyboard 재시도 후 성공. 7편 모두 layout_qa 실패.
+- `SS_SCENE_WORKERS`(기본 4): 장면 코드 작성·미리보기 검사·수정을 동시에 처리할 장면 수. `SS_RENDER_WORKERS`(기본 3): 동시에 돌릴 sandbox 렌더(각 CPU 2개, 메모리 3GB). 2026-12-17 DDPM(Sonnet) 측정: 장면 단계 12.5분 → 약 3분, 한 편 9.5분, $1.26.
 - 그 밖: `SS_API_TOKEN`, `SS_JOB_TIMEOUT_SEC`
 - QA 서버 변수(`SS_QA_*`)는 `backend/.env.example`에 정리되어 있다.
 

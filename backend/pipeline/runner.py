@@ -4,6 +4,8 @@ import sys
 import time
 import os
 import hashlib
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from filelock import FileLock
 from pathlib import Path
 from pydantic import BaseModel
@@ -61,11 +63,13 @@ class Ctx:
             )
         )
         self.prices = json.loads(PRICING.read_text()) if PRICING.exists() else {}
+        self.lock = threading.RLock()  # scenes are written and reviewed in parallel threads
 
     def save(self):
-        temp = self.job / "job.tmp"
-        temp.write_text(self.state.model_dump_json(indent=1))
-        temp.replace(self.job / "job.json")
+        with self.lock:
+            temp = self.job / "job.tmp"
+            temp.write_text(self.state.model_dump_json(indent=1))
+            temp.replace(self.job / "job.json")
 
     def llm(self, stage, choice):
         key = self.keys.get(choice.provider)
@@ -81,11 +85,26 @@ class Ctx:
         u = {k: usage.get(k, 0) for k in ("input_tokens", "output_tokens", "cache_write_tokens", "cache_read_tokens")}
         cost = (u["input_tokens"] + u["cache_write_tokens"] * p.get("cache_write_multiplier", 1.25)
                 + u["cache_read_tokens"] * p.get("cache_read_multiplier", 0.1)) * ip + u["output_tokens"] * op
-        self.state.usage.append(UsageRecord(stage=stage, provider=choice.provider, model=choice.model,
-                                           est_cost_usd=round(cost, 6), **u))
-        self.save()
+        with self.lock:
+            self.state.usage.append(UsageRecord(stage=stage, provider=choice.provider, model=choice.model,
+                                               est_cost_usd=round(cost, 6), **u))
+            self.save()
         if usage.get("incomplete"):
             raise RuntimeError("Model response incomplete; usage saved; stopping without automatic retry")
+
+
+SCENE_WORKERS = int(os.getenv("SS_SCENE_WORKERS", "4"))  # scenes written / reviewed at once (LLM calls)
+RENDER_WORKERS = int(os.getenv("SS_RENDER_WORKERS", "3"))  # sandboxed renders at once (2 CPUs, 3 GB each)
+
+
+def parallel(fn, items, workers=None):
+    """fn over items in threads, results in order; the first exception is raised after every call ended."""
+    items = list(items)
+    if len(items) <= 1 or (workers or SCENE_WORKERS) <= 1:
+        return [fn(i) for i in items]
+    with ThreadPoolExecutor(min(workers or SCENE_WORKERS, len(items))) as ex:
+        futures = [ex.submit(fn, i) for i in items]
+    return [f.result() for f in futures]
 
 
 def first_json(text):
@@ -377,10 +396,10 @@ def stage_visual_code(ctx):
             "from render_kit import C\n\n\ndef pal():\n    return C['FG'], C['GRAY'], C['MGRAY'], C['DGRAY'], C['YEL'], C['TEAL'], C['RED']\n"
         )
     sb = json.loads((ctx.job / "storyboard.json").read_text())
-    for scene in sb["scenes"]:
-        path = ctx.job / "scenes" / f"{scene['scene_id']}.py"
-        if not path.exists() or lint.lint_scene(path, Storyboard.model_validate(sb)):
-            write_scene(ctx, scene)
+    model = Storyboard.model_validate(sb)
+    todo = [scene for scene in sb["scenes"]
+            if not (p := ctx.job / "scenes" / f"{scene['scene_id']}.py").exists() or lint.lint_scene(p, model)]
+    parallel(lambda scene: write_scene(ctx, scene), todo)
 
 
 def qa_scene(ctx, scene) -> list[QAIssue]:
@@ -447,9 +466,10 @@ def stage_preview_qa(ctx, max_repairs=2, vision_budget=2):
     todo, log, vision_used, bad = list(by_id), {}, {k: 0 for k in by_id}, {}
     fallback = []
     for attempt in range(max_repairs + 1):
-        reports, errors = render.run(ctx.job, "preview", only=todo)
+        reports, errors = render.run(ctx.job, "preview", workers=RENDER_WORKERS, only=todo)
         bad = {sid: f"RENDER ERROR:\n{short_error(err)}" for sid, err in errors.items()}
-        for r in reports:
+
+        def review(r):
             rep = json.loads((ctx.job / "render" / f"report_{r.scene_id}.json").read_text())
             issues = [QAIssue(scene_id=r.scene_id, line_id=i["line_id"], severity="major", problem=i["problem"]) for i in rep.get("layout_issues", [])]
             if r.overrun_sec > 0.3:
@@ -457,22 +477,28 @@ def stage_preview_qa(ctx, max_repairs=2, vision_budget=2):
             if not issues and vision_used[r.scene_id] < vision_budget:
                 vision_used[r.scene_id] += 1
                 issues = [i for i in qa_scene(ctx, by_id[r.scene_id]) if i.severity in ("blocker", "major")]
-            log[r.scene_id] = [i.model_dump() for i in issues]
+            return r.scene_id, issues
+
+        for sid, issues in parallel(review, reports):
+            log[sid] = [i.model_dump() for i in issues]
             if issues:
-                bad[r.scene_id] = "REVIEW ISSUES:\n" + "\n".join(f"- [{i.severity}] {i.problem} -> {i.fix_hint}" for i in issues)
+                bad[sid] = "REVIEW ISSUES:\n" + "\n".join(f"- [{i.severity}] {i.problem} -> {i.fix_hint}" for i in issues)
         with open(ctx.job / "render" / "preview" / "repair_log.jsonl", "a") as f:
             f.write(json.dumps({"attempt": attempt, "bad": {k: v[:1500] for k, v in bad.items()}}, ensure_ascii=False) + "\n")
         if not bad or attempt == max_repairs:
             break
-        for sid, msg in bad.items():
+        def repair(item):
+            sid, msg = item
             prev = (ctx.job / "scenes" / f"{sid}.py").read_text()
             write_scene(ctx, by_id[sid], repair=f"PREVIOUS CODE:\n{prev}\n\n{msg}")
+
+        parallel(repair, bad.items())
         todo = list(bad)
     broken = [sid for sid, msg in bad.items() if msg.startswith("RENDER ERROR")]
     if free and broken:
         for sid in broken:
             (ctx.job / "scenes" / f"{sid}.py").write_text(fallback_scene_code(by_id[sid]))
-        reports, errors = render.run(ctx.job, "preview", only=broken)
+        reports, errors = render.run(ctx.job, "preview", workers=RENDER_WORKERS, only=broken)
         fallback = [r.scene_id for r in reports]
         for sid in fallback:
             bad.pop(sid, None)
@@ -483,7 +509,7 @@ def stage_preview_qa(ctx, max_repairs=2, vision_budget=2):
 
 
 def stage_final_render(ctx):
-    _, errors = render.run(ctx.job, "final")
+    _, errors = render.run(ctx.job, "final", workers=RENDER_WORKERS)
     if errors:
         sid, err = next(iter(errors.items()))
         tail = "\n".join(err.strip().splitlines()[-12:])
