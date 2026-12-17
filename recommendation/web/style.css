@@ -350,6 +350,25 @@ body.resizing-x video, body.resizing-y video { pointer-events: none; }
 .qa-q p, .qa-a p { margin: 0; white-space: pre-wrap; }
 .qa-a { align-self: flex-start; max-width: 92%; background: var(--surface); border: 1px solid var(--border2); }
 .qa-a.failed { border-color: #d9822b; }
+.qa-clear { font-size: 12px; color: var(--muted); }
+.qa-clear:hover { color: #c0392b; }
+.qa-q { position: relative; }
+.qa-del { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border2);
+  background: var(--surface); color: var(--muted); font-size: 14px; line-height: 1; padding: 0; cursor: pointer; opacity: 0; transition: opacity .12s; }
+.qa-q:hover .qa-del, .qa-del:focus-visible { opacity: 1; }
+.qa-del:hover { color: #c0392b; border-color: #c0392b; }
+@media (hover: none) { .qa-del { opacity: .7; } }
+
+.qa-a p:empty { display: none; }
+.qa-rich p { margin: 0 0 7px; white-space: normal; }
+.qa-rich > :last-child { margin-bottom: 0; }
+.qa-rich ul, .qa-rich ol { margin: 0 0 7px; padding-left: 18px; }
+.qa-rich li { margin: 2px 0; }
+.qa-rich strong { display: inline; font-size: inherit; color: inherit; font-weight: 600; }
+.qa-rich code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: var(--border2); border-radius: 4px; padding: 0 3px; }
+.qa-rich .katex { font-size: 1.05em; }
+.qa-rich .katex-display { margin: 6px 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+
 .qa-a small { display: block; margin-top: 4px; font-size: 11px; }
 .qa-a b { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--teal); margin-bottom: 3px; }
 .qa-a.pending p { color: var(--muted); font-style: italic; }
