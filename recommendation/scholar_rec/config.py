@@ -35,6 +35,13 @@ VLLM_PYTHON = os.path.abspath(os.environ["SR_VLLM_PYTHON"]) if os.environ.get("S
 LR_C = float(os.environ.get("SR_LR_C", 0.1))
 LR_V = float(os.environ.get("SR_LR_V", 0.8))
 LR_S = float(os.environ.get("SR_LR_S", 5.0))
+# Relevance scale. Empty (default): logit 0 -> 0 and the archive's 99.9th percentile -> 100. "a,b,c" calibrates
+# it per user by rate instead: about a of one day's new papers score >= 0, b score >= 50 and c score 100.
+REL_PER_DAY = tuple(float(x) for x in os.environ.get("SR_REL_PER_DAY", "").split(",") if x.strip())
+if len(REL_PER_DAY) != 3:
+    REL_PER_DAY = ()
+# Digest threshold of new accounts ("Show papers with relevance >= ..." in Settings).
+DEFAULT_MIN_SCORE = int(os.environ.get("SR_DEFAULT_MIN_SCORE", 50))
 N_RANDOM_NEG = int(os.environ.get("SR_N_RANDOM_NEG", 5000))
 
 # --- onboarding ---

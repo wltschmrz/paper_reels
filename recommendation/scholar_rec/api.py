@@ -90,8 +90,9 @@ def register(body: RegisterIn, resp: Response):
     if db.get().execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
         raise HTTPException(409, "an account with this e-mail already exists")
     with db.tx() as c:
-        uid = c.execute("INSERT INTO users (email, name, password_hash) VALUES (?,?,?)",
-                        (email, body.name.strip() or email.split("@")[0], hash_pw(body.password))).lastrowid
+        uid = c.execute("INSERT INTO users (email, name, password_hash, min_score) VALUES (?,?,?,?)",
+                        (email, body.name.strip() or email.split("@")[0], hash_pw(body.password),
+                         config.DEFAULT_MIN_SCORE)).lastrowid
     _login(resp, uid)
     return {"ok": True, "user_id": uid}
 
@@ -429,15 +430,18 @@ def get_weekly(w: str, min_score: int | None = None, limit: int | None = None, u
 
 @app.get("/api/trending")
 def trending(days: int = 7, field: str = "", sort: str = "reads", limit: int = 30, u: dict = Depends(current_user)):
-    """Most-read / most-liked papers of the last `days` days across all users."""
+    """Most-read / most-liked papers of the last `days` days across all users; only papers that are
+    themselves at most `days` days old (digest day, else publication day)."""
     since = (datetime.utcnow() - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
+    newer = (date.today() - timedelta(days=days)).isoformat()
     rows = db.get().execute(
         "SELECT p.*, COALESCE(rd.n,0) AS n_reads, COALESCE(lk.n,0) AS n_likes FROM papers p "
         "LEFT JOIN (SELECT paper_id, COUNT(*) n FROM reads WHERE created_at>=? GROUP BY paper_id) rd ON rd.paper_id=p.id "
         "LEFT JOIN (SELECT paper_id, COUNT(*) n FROM ratings WHERE rating>0 AND created_at>=? GROUP BY paper_id) lk ON lk.paper_id=p.id "
-        "WHERE (rd.n IS NOT NULL OR lk.n IS NOT NULL) AND p.emb_idx IS NOT NULL" + (" AND p.field=?" if field else "")
+        "WHERE (rd.n IS NOT NULL OR lk.n IS NOT NULL) AND p.emb_idx IS NOT NULL "
+        f"AND {RECENT_SQL} >= ?" + (" AND p.field=?" if field else "")
         + f" ORDER BY {'n_likes' if sort == 'likes' else 'n_reads'} DESC, n_likes DESC LIMIT ?",
-        (since, since, *( [field] if field else []), limit)).fetchall()
+        (since, since, newer, *( [field] if field else []), limit)).fetchall()
     return {"papers": serialise(u["id"], [db.paper_row_to_dict(r) for r in rows])}
 
 
@@ -472,6 +476,19 @@ def toggle_bookmark(body: dict, u: dict = Depends(current_user)):
 
 
 # ------------------------------------------------------------------------------- reels / QA
+RECENT_SQL = "COALESCE(p.digest_date, substr(p.published, 1, 10))"  # the day a paper counts as new
+
+
+def _recent(ids: list[str], days: int = 7) -> list[str]:
+    """Keep the papers that are at most `days` days old (Trending shows only the last week)."""
+    if not ids:
+        return []
+    newer = (date.today() - timedelta(days=days)).isoformat()
+    ok = {r[0] for i in range(0, len(ids), 900) for r in db.get().execute(
+        f"SELECT p.id FROM papers p WHERE {RECENT_SQL} >= ? AND p.id IN ({','.join('?' * len(ids[i:i + 900]))})",
+        (newer, *ids[i:i + 900]))}
+    return [i for i in ids if i in ok]
+
 def latest_digest_dates(n: int = 3) -> list[str]:
     return [r[0] for r in db.get().execute(
         "SELECT DISTINCT digest_date FROM papers WHERE digest_date IS NOT NULL ORDER BY digest_date DESC LIMIT ?", (n,))]
@@ -520,8 +537,7 @@ def _reels_feed(limit: int, digest: str, u: dict) -> dict:
     if digest:
         d = latest_digest_dates(1)[0] if digest == "latest" and latest_digest_dates(1) else digest
         day = [p["id"] for p in pipeline.user_digest(u["id"], d, limit=limit)["papers"]]
-        with_reel = [r[0] for r in c.execute("SELECT paper_id FROM reels GROUP BY paper_id")]
-        papers = {p["id"]: p for p in serialise(u["id"], _papers_by_ids(list(dict.fromkeys(with_reel + day))))}
+        papers = {p["id"]: p for p in serialise(u["id"], _papers_by_ids(day))}  # only that day's digest
         rl = reels.reels_for(list(papers))
         first = sorted((i for i in papers if rl.get(i)), key=lambda i: (i not in day, -(papers[i]["score"] or -999)))
         ids = list(dict.fromkeys(first + day))[:limit]
@@ -530,12 +546,13 @@ def _reels_feed(limit: int, digest: str, u: dict) -> dict:
                 "digest": d, "qa_connected": qa.backend_name() != qa.NOT_CONNECTED,
                 "reel_generator": bool(os.environ.get("SR_REEL_GENERATOR")),
             "can_generate": bool(os.environ.get("SR_REEL_GENERATOR")) and reels.is_admin(dict(u))}
-    with_reel = [r[0] for r in c.execute("SELECT paper_id FROM reels GROUP BY paper_id ORDER BY MAX(created_at) DESC")]
+    with_reel = _recent([r[0] for r in c.execute("SELECT paper_id FROM reels GROUP BY paper_id ORDER BY MAX(created_at) DESC")])
     since = (datetime.utcnow() - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")
     trend = [r[0] for r in c.execute(
         "SELECT paper_id, COUNT(*) n FROM (SELECT paper_id FROM reads WHERE created_at>=? UNION ALL "
         "SELECT paper_id FROM ratings WHERE rating>0 AND created_at>=?) GROUP BY paper_id ORDER BY n DESC LIMIT ?",
-        (since, since, limit))]
+        (since, since, limit * 5))]
+    trend = _recent(trend)[:limit]
     foryou: list[str] = []
     for d in latest_digest_dates(2):
         foryou += [p["id"] for p in pipeline.user_digest(u["id"], d, limit=limit)["papers"]]
@@ -610,6 +627,12 @@ def add_reel(body: ReelIn, x_reel_token: str = Header(default="")):
 def qa_history(paper_id: str, u: dict = Depends(current_user)):
     return {"messages": qa.history(u["id"], paper_id), "backend": qa.backend_name(),
             "connected": qa.backend_name() != qa.NOT_CONNECTED}
+
+
+@app.delete("/api/qa")
+def qa_clear(paper_id: str, id: int | None = None, u: dict = Depends(current_user)):
+    """Clear the reader's own chat history on a paper (`id` = only that question and its answer)."""
+    return {"deleted": qa.clear(u["id"], paper_id, id)}
 
 
 class QAIn(BaseModel):

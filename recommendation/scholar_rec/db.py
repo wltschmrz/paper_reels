@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS users (
     onboarding_step TEXT DEFAULT 'seeds',      -- seeds | rating | done
     email_days TEXT DEFAULT '[0,1,2,3,4]',     -- weekdays (Mon=0) on which the digest e-mail is sent
     email_enabled INTEGER DEFAULT 1,
-    min_score INTEGER DEFAULT 0,               -- digest shows papers with relevance >= min_score
+    min_score INTEGER DEFAULT 50,              -- digest shows papers with relevance >= min_score
     max_papers INTEGER DEFAULT 100,
     is_synthetic INTEGER DEFAULT 0
 );
