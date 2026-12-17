@@ -71,6 +71,15 @@ def history(user_id: int, paper_id: str) -> list[dict]:
     return [{**dict(r), "meta": json.loads(r["meta"] or "{}")} for r in rows]
 
 
+def clear(user_id: int, paper_id: str, message_id: int | None = None) -> int:
+    """Delete this user's questions and answers on a paper (or one of them); returns how many."""
+    with db.tx() as c:
+        if message_id is None:
+            return c.execute("DELETE FROM qa_messages WHERE user_id=? AND paper_id=?", (user_id, paper_id)).rowcount
+        return c.execute("DELETE FROM qa_messages WHERE user_id=? AND paper_id=? AND id=?",
+                         (user_id, paper_id, message_id)).rowcount
+
+
 def ask(user_id: int, paper: dict, question: str, reel: dict | None = None, t: float | None = None) -> dict:
     fn = _backend()
     prev = [{"question": h["question"], "answer": h["answer"], "t": h["t_sec"]}
