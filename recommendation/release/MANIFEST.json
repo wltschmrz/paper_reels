@@ -1,0 +1,49 @@
+{
+  "created": "2026-12-11T06:41:50+00:00",
+  "papers": 726312,
+  "embedding_rows": 70247,
+  "digest_days": [
+    "2026-11-30",
+    "2026-12-10"
+  ],
+  "embed_model": "thenlper/gte-large",
+  "llm_labels": "Qwen/Qwen3.5-9B",
+  "files": {
+    "scholar_rec.sqlite3.xz.000": {
+      "bytes": 94371840,
+      "sha256": "2a48045321ec506edbb08c5a2c6232db3ff1ee354209cbf209767a8d75bad148"
+    },
+    "scholar_rec.sqlite3.xz.001": {
+      "bytes": 94371840,
+      "sha256": "a2f792a53ff2ff17c3fb20db9d2a3ef6a09ee603801c241960386f38e4eb853e"
+    },
+    "scholar_rec.sqlite3.xz.002": {
+      "bytes": 94371840,
+      "sha256": "98b510981ce0aff3eeded0bdb1c7cfe9cef29dc4dc62fdbedd59c6594075199c"
+    },
+    "scholar_rec.sqlite3.xz.003": {
+      "bytes": 51897420,
+      "sha256": "4ac80d0f8b7eecee64d2c4803a88f262e07c8f2998acd328caa745c9e48b6bb7"
+    },
+    "embeddings_256.f16.xz": {
+      "bytes": 32710672,
+      "sha256": "6f45c05f7ebc9c25c3ff4f0f50cc82e4d07c5fd590b56ee0733984af344cf965"
+    },
+    "pca_256.npz": {
+      "bytes": 1054460,
+      "sha256": "cd62946e002182e39902e2863f70683e56098f113806f59ca1ca07c08964383b"
+    },
+    "tsne.pkl.xz": {
+      "bytes": 34001924,
+      "sha256": "b518a41a2ae729a3d515a5af53dd698bfda1746197d7543d57b4ecab839f6156"
+    }
+  },
+  "parts": {
+    "scholar_rec.sqlite3.xz": [
+      "scholar_rec.sqlite3.xz.000",
+      "scholar_rec.sqlite3.xz.001",
+      "scholar_rec.sqlite3.xz.002",
+      "scholar_rec.sqlite3.xz.003"
+    ]
+  }
+}
