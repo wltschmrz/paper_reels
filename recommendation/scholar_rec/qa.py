@@ -15,7 +15,12 @@ The function is called as  fn(question: str, context: dict, history: list[dict])
   * return   either the answer text or {"answer": str, "sources": [...], **anything} (stored as meta).
 
 Without a backend the question is stored and the user sees that answers will arrive once the model is
-connected (answers can be filled in later with `answer_pending()`).
+connected (answers can be filled in later with `answer_pending()`). If the backend fails (server down,
+timeout, PDF not available) the question is stored too, with meta["error"] = a message for the user, and
+`answer_pending()` retries it.
+
+The LLaDA paper Q&A service (backend/qa/server.py) is connected with
+SR_QA_BACKEND=scholar_rec.qa_client:answer and SR_QA_URL.
 """
 from __future__ import annotations
 
@@ -66,6 +71,15 @@ def history(user_id: int, paper_id: str) -> list[dict]:
     return [{**dict(r), "meta": json.loads(r["meta"] or "{}")} for r in rows]
 
 
+def clear(user_id: int, paper_id: str, message_id: int | None = None) -> int:
+    """Delete this user's questions and answers on a paper (or one of them); returns how many."""
+    with db.tx() as c:
+        if message_id is None:
+            return c.execute("DELETE FROM qa_messages WHERE user_id=? AND paper_id=?", (user_id, paper_id)).rowcount
+        return c.execute("DELETE FROM qa_messages WHERE user_id=? AND paper_id=? AND id=?",
+                         (user_id, paper_id, message_id)).rowcount
+
+
 def ask(user_id: int, paper: dict, question: str, reel: dict | None = None, t: float | None = None) -> dict:
     fn = _backend()
     prev = [{"question": h["question"], "answer": h["answer"], "t": h["t_sec"]}
@@ -81,14 +95,15 @@ def ask(user_id: int, paper: dict, question: str, reel: dict | None = None, t: f
                 answer = str(out)
         except Exception as e:
             log.exception("QA backend failed")
-            meta = {"error": str(e)[:300]}
+            msg = str(e) if type(e).__name__ == "QAError" else "The QA model failed; the question is saved and will be retried."
+            meta = {"error": msg[:300]}
     with db.tx() as c:
         cur = c.execute("INSERT INTO qa_messages (user_id, paper_id, reel_id, t_sec, question, answer, backend, meta) "
                         "VALUES (?,?,?,?,?,?,?,?)", (user_id, paper["id"], reel["id"] if reel else None, t, question,
                                                      answer, backend_name(), json.dumps(meta, ensure_ascii=False)))
         mid = cur.lastrowid
     return {"id": mid, "question": question, "answer": answer, "t_sec": t, "backend": backend_name(), "meta": meta,
-            "connected": fn is not None}
+            "connected": fn is not None, "error": meta.get("error") if answer is None else None}
 
 
 def answer_pending(limit: int = 100) -> int:
@@ -105,11 +120,13 @@ def answer_pending(limit: int = 100) -> int:
             continue
         try:
             out = fn(r["question"], build_context(db.paper_row_to_dict(p), dict(reel) if reel else None, r["t_sec"]), [])
-            ans = out.get("answer") if isinstance(out, dict) else str(out)
+            ans, meta = (out.get("answer"), {k: v for k, v in out.items() if k != "answer"}) if isinstance(out, dict) \
+                else (str(out), {})
         except Exception:
             log.exception("QA backend failed")
             continue
         with db.tx() as c:
-            c.execute("UPDATE qa_messages SET answer=?, backend=? WHERE id=?", (ans, backend_name(), r["id"]))
+            c.execute("UPDATE qa_messages SET answer=?, backend=?, meta=? WHERE id=?",
+                      (ans, backend_name(), json.dumps(meta, ensure_ascii=False), r["id"]))
         n += 1
     return n

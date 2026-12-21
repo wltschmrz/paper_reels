@@ -40,13 +40,20 @@ class UserModel:
     n_neg: int
     n_random: int
     version: str
+    zero: float = 0.0     # logit that maps to 0 (0 = the decision boundary)
+    mid: float | None = None  # logit that maps to 50; None = linear from 0 to scale
 
     def logits(self, X: np.ndarray) -> np.ndarray:
         return X @ self.coef + self.intercept
 
     def relevance(self, X: np.ndarray) -> np.ndarray:
         lg = self.logits(X)
-        r = np.where(lg > 0, lg / self.scale, lg / self.scale_neg) * 100.0
+        if self.mid is None:
+            r = np.where(lg > 0, lg / self.scale, lg / self.scale_neg) * 100.0
+        else:  # rate calibration (config.REL_PER_DAY): zero -> 0, mid -> 50, scale -> 100, zero - scale_neg -> -100
+            r = np.where(lg >= self.mid, 50.0 + 50.0 * (lg - self.mid) / (self.scale - self.mid),
+                         np.where(lg >= self.zero, 50.0 * (lg - self.zero) / (self.mid - self.zero),
+                                  100.0 * (lg - self.zero) / self.scale_neg))
         return np.clip(np.rint(r), -100, 100).astype(int)
 
 
@@ -94,7 +101,8 @@ def user_ratings(user_id: int) -> list:
 
 def _version(user_id: int) -> str:
     r = db.get().execute("SELECT COUNT(*), MAX(created_at), SUM(rating) FROM ratings WHERE user_id=?", (user_id,)).fetchone()
-    return f"{r[0]}|{r[1]}|{r[2]}|{len(embed.load_matrix())}"
+    day = db.get().execute("SELECT MAX(digest_date) FROM papers").fetchone()[0] if config.REL_PER_DAY else ""
+    return f"{r[0]}|{r[1]}|{r[2]}|{len(embed.load_matrix())}|{day}"
 
 
 def train(user_id: int, ratings=None, n_random: int = config.N_RANDOM_NEG, seed: int | None = None,
@@ -114,7 +122,35 @@ def train(user_id: int, ratings=None, n_random: int = config.N_RANDOM_NEG, seed:
     lg = X[pool] @ coef + b
     scale = float(max(np.quantile(lg, 0.999), 0.25))
     scale_neg = float(max(-np.quantile(lg, 0.01), 0.25))
-    return UserModel(coef, b, scale, scale_neg, len(pos), len(neg), len(rnd), _version(user_id))
+    m = UserModel(coef, b, scale, scale_neg, len(pos), len(neg), len(rnd), _version(user_id))
+    recent, n_days = calibration_rows()
+    if config.REL_PER_DAY and n_days and len(recent) >= 2000:
+        # Rate calibration: of one day's new papers about REL_PER_DAY[0] score >= 0, [1] score >= 50 and
+        # [2] score 100 for this user, measured on the papers of the latest digest days.
+        lr = X[recent] @ coef + b
+        per_day = len(recent) / n_days
+        z0, z50, z100 = (float(np.quantile(lr, min(1.0, max(0.0, 1.0 - k / per_day)))) for k in config.REL_PER_DAY)
+        z50 = max(z50, z0 + 1e-3)
+        z100 = max(z100, z50 + 1e-3)
+        m.zero, m.mid, m.scale = z0, z50, z100
+        m.scale_neg = float(max(z0 - np.quantile(lr, 0.01), 0.25))
+    return m
+
+
+_recent_cache: dict = {"key": None, "idx": None, "days": 0}
+
+
+def calibration_rows(n_days: int = 10) -> tuple[np.ndarray, int]:
+    """emb_idx of the papers of the latest digest days (pool for the rate calibration) and the day count."""
+    c = db.get()
+    days = [r[0] for r in c.execute("SELECT DISTINCT digest_date FROM papers WHERE digest_date IS NOT NULL "
+                                    "ORDER BY digest_date DESC LIMIT ?", (n_days,))]
+    key = (tuple(days), c.execute("SELECT MAX(emb_idx) FROM papers").fetchone()[0])
+    if _recent_cache["key"] != key:
+        idx = [r[0] for r in c.execute(f"SELECT emb_idx FROM papers WHERE emb_idx IS NOT NULL AND digest_date IN "
+                                       f"({','.join('?' * len(days))})", days)] if days else []
+        _recent_cache.update(key=key, idx=np.array(idx, dtype=np.int64), days=len(days))
+    return _recent_cache["idx"], _recent_cache["days"]
 
 
 def get_model(user_id: int, force: bool = False) -> UserModel | None:

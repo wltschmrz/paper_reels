@@ -27,6 +27,51 @@ const LAYOUT_KEY = 'ss-reels-layout';
 const fmtT = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 export const isPhone = () => matchMedia('(max-width: 760px)').matches || (matchMedia('(pointer: coarse)').matches && innerWidth < 1000);
 
+// --- QA answers: light Markdown + LaTeX (KaTeX, vendored in /static/vendor/katex, loaded on first use) ---
+let katexLoad = null;
+function loadKatex() {
+  if (!katexLoad) katexLoad = new Promise((ok) => {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/static/vendor/katex/katex.min.css'; document.head.appendChild(l);
+    const s = document.createElement('script'); s.src = '/static/vendor/katex/katex.min.js'; s.onload = () => ok(true); s.onerror = () => ok(false); document.head.appendChild(s);
+  });
+  return katexLoad;
+}
+const escH = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function tex(src, display) {
+  src = src.trim();
+  if (!src) return '';
+  if (window.katex) { try { return window.katex.renderToString(src, { displayMode: display, throwOnError: false, strict: 'ignore', output: 'html' }); } catch (e) { /* fall through */ } }
+  return `<code class="qa-tex">${escH(src)}</code>`;
+}
+export function richAnswer(text) {
+  const math = [];
+  const keep = (src, display) => { math.push(tex(src, display)); return `\u0000${math.length - 1}\u0000`; };
+  let t = String(text ?? '').replace(/\r/g, '')
+    .replace(/\$\$([\s\S]+?)\$\$/g, (m, x) => keep(x, true))
+    .replace(/\\\[([\s\S]+?)\\\]/g, (m, x) => keep(x, true))
+    .replace(/\\\(([\s\S]+?)\\\)/g, (m, x) => keep(x, false))
+    .replace(/\$([^$\n]{1,160}?)\$/g, (m, x) => (/^\s*\d[\d,.]*\s*$/.test(x) ? m : keep(x, false)));
+  // a model sometimes leaves a lone "$" behind ("$ v_t $ $ is noise"); money like "$5" is kept
+  t = t.replace(/\$(?!\d)/g, '').replace(/[ \t]{2,}/g, ' ');
+  const inline = (s) => escH(s)
+    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>');
+  const out = []; let list = null, para = [];
+  const flush = () => { if (para.length) out.push(`<p>${para.join('<br>')}</p>`); para = []; if (list) out.push(`<${list.tag}>${list.items.map((i) => `<li>${i}</li>`).join('')}</${list.tag}>`); list = null; };
+  for (const raw of t.split('\n')) {
+    const line = raw.trim();
+    const b = line.match(/^(?:[-*•]|(\d+)[.)])\s+(.*)$/), hd = line.match(/^#{1,4}\s+(.*)$/);
+    if (!line) flush();
+    else if (hd) { flush(); out.push(`<p><strong>${inline(hd[1])}</strong></p>`); }
+    else if (b) { const tag = b[1] ? 'ol' : 'ul'; if (para.length || (list && list.tag !== tag)) flush(); list = list || { tag, items: [] }; list.items.push(inline(b[2])); }
+    else if (list) list.items[list.items.length - 1] += ' ' + inline(line);
+    else para.push(inline(line));
+  }
+  flush();
+  return out.join('').replace(/\u0000(\d+)\u0000/g, (m, i) => math[+i]);
+}
+
 export function mountReels(main, feed, h) {
   const { api, esc, toast, I, detex, highlight, scoreBadge, scoreCls, sourceLine, authorsHtml } = h;
   const items = feed.items;
@@ -60,12 +105,14 @@ export function mountReels(main, feed, h) {
       ${r ? '' : '<p class="small muted" style="margin-top:18px">No reel for this paper yet — its key sentence is shown instead.</p>'}`;
   }
 
+  const qaError = (m) => m.error || m.meta?.error || null;
   // QA panel. getVideo() returns the <video> of the current reel (or null).
   async function mountQA(box, p, getVideo, onSeek) {
     const r = reelOf(p), pid = p.id;
     const moment = { on: !!r, t: null };
     box.innerHTML = `<div class="qa-head"><h3>${R.bot} Ask about this paper</h3>
-        <span class="qa-status ${feed.qa_connected ? 'on' : ''}">${feed.qa_connected ? 'Model connected' : 'Model not connected'}</span></div>
+        <span class="qa-status ${feed.qa_connected ? 'on' : ''}">${feed.qa_connected ? 'Model connected' : 'Model not connected'}</span>
+        <button class="linkbtn qa-clear" type="button" data-clear hidden title="Delete all questions and answers on this paper">Clear chat</button></div>
       <div class="qa-context"><span class="chip">${R.doc} Paper</span>${r ? `<span class="chip">${R.film} Reel${r.has_transcript ? ' + narration' : ''}</span>` : ''}</div>
       <div class="qa-thread"><div class="small muted"><span class="spinner" style="width:14px;height:14px"></span></div></div>
       <div class="qa-suggest">${SUGGEST.filter((s, i) => r || i < 3).map((s) => `<button class="chip" data-q="${esc(s)}">${R.spark} ${esc(s)}</button>`).join('')}</div>
@@ -74,6 +121,7 @@ export function mountReels(main, feed, h) {
       <form class="qa-form"><textarea name="q" rows="2" placeholder="${r ? 'Ask about this moment of the reel, or anything about the paper…' : 'Ask anything about this paper…'}"></textarea>
         <button class="btn primary" title="Send">${R.send}</button></form>`;
     const thread = box.querySelector('.qa-thread'), form = box.querySelector('form'), ta = form.q;
+    const clearBtn = box.querySelector('[data-clear]');
     const chip = box.querySelector('.moment-chip');
     const drawMoment = () => {
       if (!chip) return;
@@ -90,12 +138,34 @@ export function mountReels(main, feed, h) {
       box.querySelector('[data-now]').onclick = () => { moment.t = null; moment.on = true; freeze(); };
     }
     drawMoment();
+    let shown = [];
+    loadKatex().then((ok) => { if (ok && shown.some((m) => m.answer)) render(shown); });  // re-draw once KaTeX is there
     const render = (msgs) => {
-      thread.innerHTML = msgs.length ? msgs.map((m) => `<div class="qa-q">${m.t_sec != null ? `<button class="tbadge" data-seek="${m.t_sec}">${R.clock} ${fmtT(m.t_sec)}</button>` : ''}<p>${esc(m.question)}</p></div>
-        <div class="qa-a ${m.answer ? '' : 'pending'}"><b>${R.bot} ScholarShorts AI</b><p>${m.answer ? esc(m.answer) : 'Saved — this question will be answered once the QA model is connected.'}</p></div>`).join('')
+      shown = msgs;
+      clearBtn.hidden = !msgs.some((m) => m.id);
+      thread.innerHTML = msgs.length ? msgs.map((m) => `<div class="qa-q">${m.id ? `<button class="qa-del" type="button" data-del="${m.id}" title="Delete this question and its answer" aria-label="Delete">×</button>` : ''}${m.t_sec != null ? `<button class="tbadge" data-seek="${m.t_sec}">${R.clock} ${fmtT(m.t_sec)}</button>` : ''}<p>${esc(m.question)}</p></div>
+        <div class="qa-a ${m.answer ? '' : 'pending'}${!m.answer && qaError(m) ? ' failed' : ''}"><b>${R.bot} ScholarShorts AI</b>${m.answer ? `<div class="qa-rich">${richAnswer(m.answer)}</div>` : ''}<p>${m.answer ? '' : m.pendingReply ? 'Reading the paper… the first question on a paper can take a minute.' : qaError(m) ? `Could not answer: ${esc(qaError(m))} The question is saved and will be retried.` : 'Saved — this question will be answered once the QA model is connected.'}</p>${m.answer && m.meta?.model ? `<small class="muted">${esc(m.meta.model)}${m.meta.seconds ? ` · ${Math.round(m.meta.seconds)} s` : ''}${m.meta.unverified_removed ? ' · unverifiable claims removed' : ''}</small>` : ''}</div>`).join('')
         : `<div class="qa-empty">${R.bot}<p>${r ? 'Pause the reel at any moment and ask about it — or ask anything about the paper.' : 'Ask a question about the method, results or limitations.'}</p></div>`;
       thread.scrollTop = thread.scrollHeight;
       thread.querySelectorAll('[data-seek]').forEach((b) => (b.onclick = () => onSeek(+b.dataset.seek)));
+      thread.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => remove(+b.dataset.del)));
+    };
+    // chat history: delete one question (with its answer) or everything on this paper; questions still being answered stay
+    const remove = async (id) => {
+      const msgs = qaCache.get(pid);
+      try { await api(`/qa?paper_id=${encodeURIComponent(pid)}&id=${id}`, { method: 'DELETE' }); }
+      catch (e) { toast('Could not delete the message.'); return; }
+      const i = msgs.findIndex((m) => m.id === id); if (i >= 0) msgs.splice(i, 1);
+      if (box.isConnected) render(msgs);
+    };
+    clearBtn.onclick = async () => {
+      const msgs = qaCache.get(pid) || [];
+      if (!msgs.some((m) => m.id) || !confirm('Delete all your questions and answers on this paper?')) return;
+      try { await api(`/qa?paper_id=${encodeURIComponent(pid)}`, { method: 'DELETE' }); }
+      catch (e) { toast('Could not clear the chat.'); return; }
+      const waiting = msgs.filter((m) => !m.id && m.pendingReply);  // in flight: its answer will still arrive
+      msgs.length = 0; msgs.push(...waiting);
+      if (box.isConnected) render(msgs);
     };
     if (!qaCache.has(pid)) qaCache.set(pid, (await api('/qa?paper_id=' + encodeURIComponent(pid))).messages);
     if (!box.isConnected) return;
@@ -106,9 +176,13 @@ export function mountReels(main, feed, h) {
       const t = r && moment.on ? (moment.t ?? (v ? v.currentTime : null)) : null;
       ta.value = ''; moment.t = null; drawMoment();
       const msgs = qaCache.get(pid);
-      msgs.push({ question: q, answer: null, t_sec: t }); render(msgs);
-      const res = await api('/qa', { method: 'POST', body: { paper_id: pid, reel_id: r?.id || null, question: q, t } });
-      msgs[msgs.length - 1] = res; if (box.isConnected) render(msgs);
+      const mine = { question: q, answer: null, t_sec: t, pendingReply: feed.qa_connected };
+      msgs.push(mine); render(msgs);
+      let res;
+      try { res = await api('/qa', { method: 'POST', body: { paper_id: pid, reel_id: r?.id || null, question: q, t } }); }
+      catch (e) { res = { question: q, answer: null, t_sec: t, error: 'the server did not respond.' }; }
+      const i = msgs.indexOf(mine); if (i >= 0) msgs[i] = res; else msgs.push(res);
+      if (box.isConnected) render(msgs);
     };
     ta.addEventListener('focus', freeze);
     form.onsubmit = (e) => { e.preventDefault(); send(ta.value); };
@@ -127,17 +201,22 @@ export function mountReels(main, feed, h) {
   async function requestReel(p, btn) {
     btn.disabled = true;
     const res = await api('/reels/request', { method: 'POST', body: { paper_id: p.id } });
-    p.reel_request = { status: res.status }; btn.textContent = 'Reel requested';
-    toast(res.generator ? 'Generating a reel…' : 'Request saved for the reel pipeline');
+    p.reel_request = { status: res.status, error: res.error }; btn.textContent = reqLabel(p.reel_request);
+    toast(res.message || (res.status === 'pending' ? 'Reel generation queued' : 'Request saved'));
   }
+  // Generation states (scholar_rec/reels.py): requested, pending, running, review, done, failed.
+  const reqLabel = (req) => !req ? (feed.can_generate ? 'Generate a reel' : 'Request a reel')
+    : ({ requested: 'Reel requested', pending: 'Queued for generation', running: `Generating…${req.progress ? ` ${Math.round(req.progress * 100)}%` : ''}`,
+         review: 'Generated · awaiting review', failed: 'Generation failed', done: 'Reel ready — reload', exists: 'Reel ready — reload' })[req.status] || 'Reel requested';
   const coverHtml = (p) => {
     const req = p.reel_request;
+    const retry = req && req.status === 'failed' && feed.can_generate;
     return `<div class="reel-cover"><div class="reel-cover-in">
       <span class="eyebrow">${esc(path(p).join(' › ') || p.primary_category || 'Paper')}</span>
       <h2>${esc(detex(p.title))}</h2>
       ${p.key_sentence ? `<blockquote>“${esc(detex(p.key_sentence))}”</blockquote>` : ''}
       <div class="reel-cover-foot"><span class="pill">${R.film} No reel yet</span>
-      <button class="btn sm" data-reqreel ${req ? 'disabled' : ''}>${req ? (req.status === 'failed' ? 'Generation failed' : 'Reel requested') : 'Request a reel'}</button></div></div></div>`;
+      <button class="btn sm" data-reqreel ${req && !retry ? 'disabled' : ''} ${req?.error ? `title="${esc(req.error)}"` : ''}>${retry ? 'Generation failed · retry' : reqLabel(req)}</button></div></div></div>`;
   };
 
   const playlistHtml = () => items.map((p, i) => `<button class="pl-item ${i === st.idx ? 'on' : ''}" data-jump="${i}" title="${esc(detex(p.title))}">

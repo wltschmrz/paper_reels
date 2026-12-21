@@ -115,3 +115,20 @@ reel-stage는 크기가 확정된 grid cell이자 size query container다. 자�
 Q&A 영문 정리: `ss-paper-questions-v2`로 전환하고 Explore 진입 시 기존 `ss-paper-questions` 테스트 데이터를 제거한다. 정적 예시는 접힌 details 대신 기본 대화로 렌더하며 작은 Example 라벨과 원문 출처를 유지한다. 영상 manifest는 변경하지 않고 Explore의 recordedStyles에서 기존 대본을 기준으로 원본/Claude=Geometry, GPT=Mathematics를 표시한다. TL;DR과 모든 예시 질문/답변을 영어로 제공한다.
 
 최신 Q&A 표시: 질문은 `Researcher1349` 등의 seeded 사용자명과 `Q.` 기호를 사용한다. UI에서 Source: Abstract 및 긴 예시 안내를 제거했다. 요약/답변은 초록만이 아닌 본문의 해당 방법·정리·조건을 재검토했으며, sourceSection/sourcePages/sourcePdfUrl/sourcePdfSha256를 데이터에 보존한다. 검토 범위와 주요 수정은 `docs/PAPER_INSIGHTS_REVIEW.md`에 기록했다. 공개 사용자나 실시간 API 답변이 아니라 제품 시연용 정적 대화다.
+
+### Live paper Q&A (discrete diffusion LLM)
+`PaperQuestions`는 질문을 저장한 뒤 owner API `POST /api/papers/{id}/questions`를 호출한다. API는 `SS_QA_URL`의 Q&A 모델 서비스(`backend/qa/server.py`, GPU 서버에서 실행)로 전달하고 답변·모델명만 돌려준다. 연결되지 않은 환경(GitHub Pages, 서비스 미실행)에서는 기존처럼 질문만 저장하고 "Saved · AI replies coming soon"을 표시한다. 받은 답변은 질문과 함께 `ss-paper-questions-v2`에 저장한다.
+
+`backend/qa/`: `paper.py`(PDF 본문, 표를 셀 단위 줄로 재기록, BM25 검색), `verify.py`(답변의 숫자·Section/Theorem/Table/page가 논문에 있는지, 표 값이 질문/문장이 가리키는 행·열·표와 맞는지 검사), `engine.py`(논문 전체를 앞에 두고, 표 질문이면 관련 구절과 값 순서로 정렬한 표 열을 질문 바로 앞에 반복, 검증 실패 시 1회 재생성 후 남은 근거 없는 문장 제거; 기본 `verified`), `models.py`(LLaDA2.1-mini block diffusion / HF autoregressive, 논문별 prefix KV cache), `llada.py`(KV cache를 쓰는 block-diffusion decoding). 평가와 결과는 [DLLM_QA.md](DLLM_QA.md).
+
+## 통합 서비스 (2026-12-14)
+
+`integration` 브랜치는 recommendation 웹(`recommendation/`)을 사용자 화면의 기준으로 삼는다.
+- **QA**: `scholar_rec.qa_client`(SR_QA_BACKEND)가 `backend/qa/server.py`를 호출한다.
+  - 21편 제한을 없앴다. PDF는 허용된 호스트에서 받아 캐시한다.
+  - 영상 transcript, 멈춘 시점, 대화 기록은 논문 뒤에 붙인다.
+- **영상**: `scholar_rec.reel_generator`(SR_REEL_GENERATOR)가 owner API에 Claude preset job을 넣는다. `reels.sync_generation`이 상태를 따라가다가 게시된 영상만 `reels`에 등록한다.
+- **권한**: 관리자만 생성을 시작한다.
+- **Vite QA UI**: dllm-qa의 Vite QA UI는 쓰지 않는다.
+
+자세한 실행 방법은 [INTEGRATED_SERVICE.md](INTEGRATED_SERVICE.md), 설계는 [INTEGRATION_PLAN.md](INTEGRATION_PLAN.md).

@@ -14,21 +14,22 @@ def use_theme(name, lang):
     LANG["v"] = lang
 
 
-def T(s, size=14, color=None, weight=NORMAL):
-    ONSCREEN.append(s)
-    return Text(s, font=th.FONT[LANG["v"]], font_size=size, color=color or C["FG"], weight=weight)
-
-
-def M(*s, size=28, color=None):
-    ONSCREEN.append(" ".join(s))
-    return MathTex(*s, font_size=size, color=color or C["FG"])
-
-
 def fitw(m, w=None):
     w = w or th.ZONES["max_width"]
     if m.width > w:
         m.scale_to_fit_width(w)
     return m
+
+
+def T(s, size=14, color=None, weight=NORMAL):
+    ONSCREEN.append(s)
+    # A single text wider than the frame is never intended; shrink it instead of clipping.
+    return fitw(Text(s, font=th.FONT[LANG["v"]], font_size=size, color=color or C["FG"], weight=weight))
+
+
+def M(*s, size=28, color=None):
+    ONSCREEN.append(" ".join(s))
+    return fitw(MathTex(*s, font_size=size, color=color or C["FG"]))
 
 
 def legend(rows, at, size=10.5):

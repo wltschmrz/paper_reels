@@ -96,6 +96,25 @@ def test_publish_rejects_skipped_validation(client, preset):
     assert client.get(f"/api/media/{jid}/short.mp4").status_code == 404
 
 
+def test_owner_override_publishes_failed_validation_with_a_note(client, preset, monkeypatch):
+    monkeypatch.setattr(service, "frontend_short", lambda jid, p: {"id": jid, "validation": "reviewed"})
+    row = db.create("2610.20674", preset.model_dump())
+    jid = row["id"]
+    db.update(jid, status="needs_review")
+    folder = service.job_dir(jid) / "out"
+    folder.mkdir(parents=True)
+    names = ["claims_judged", "layout_qa", "no_overrun", "narration_intelligible"]
+    (folder / "validation.json").write_text(json.dumps({"checks": [
+        {"name": n, "passed": n != "claims_judged", "detail": ""} for n in names]}))
+    assert client.post(f"/api/jobs/{jid}/publish", json={}).status_code == 409
+    assert client.post(f"/api/jobs/{jid}/publish", json={"override": True}).status_code == 422
+    r = client.post(f"/api/jobs/{jid}/publish", json={"override": True, "note": "watched; citations only"})
+    assert r.status_code == 200, r.text
+    short = r.json()
+    assert short["validation"] == "owner_override" and short["failedChecks"] == ["claims_judged"]
+    assert db.get(jid)["status"] == "published"
+
+
 def test_timestamp_flag_maps_original_evidence(client, preset):
     jid = db.create("2610.20674", preset.model_dump())["id"]
     folder = service.job_dir(jid)

@@ -27,7 +27,7 @@ def run(job: Path):
     fc = "".join(f"[{i}:v][{i}:a]" for i in range(len(files))) + f"concat=n={len(files)}:v=1:a=1[v][a]"
     cat = out / "_concat.mkv"
     subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-c:v", "libx264",
-                    "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", str(cat)], check=True)
+                    "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", str(cat)], check=True, capture_output=True, text=True)
     dur = probe(cat)
     vis = preset.style.visual
     final = out / "short.mp4"
@@ -37,10 +37,10 @@ def run(job: Path):
         af = (f"[0:a]loudnorm=I=-14:TP=-1.5:LRA=11[v];[1:a]volume={vis.bgm_db}dB[m];"
               f"[v][m]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89[a]")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(cat), "-i", str(pad), "-filter_complex", af, "-map", "0:v", "-map", "[a]",
-                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-movflags", "+faststart", str(final)], check=True)
+                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-movflags", "+faststart", str(final)], check=True, capture_output=True, text=True)
     else:
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(cat), "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:v", "copy", "-c:a", "aac",
-                        "-b:a", "192k", "-ar", "44100", "-movflags", "+faststart", str(final)], check=True)
+                        "-b:a", "192k", "-ar", "44100", "-movflags", "+faststart", str(final)], check=True, capture_output=True, text=True)
     entries, offset = [], 0.0
     for s, f in zip(sb.scenes, files):
         rep = json.loads((job / "render" / f"report_{s.scene_id}.json").read_text())
@@ -54,7 +54,7 @@ def run(job: Path):
     hook = [e for e in entries if e.scene_id == sb.scenes[0].scene_id][-1]
     t = hook.end - 0.2
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t:.2f}", "-i", str(final), "-frames:v", "1", "-q:v", "2",
-                    str(out / "thumbnail.jpg")], check=True)
+                    str(out / "thumbnail.jpg")], check=True, capture_output=True, text=True)
     cat.unlink()
     for p in out.glob("_bgm.wav"):
         p.unlink()

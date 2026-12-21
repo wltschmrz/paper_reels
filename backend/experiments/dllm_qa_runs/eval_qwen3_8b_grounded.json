@@ -1,0 +1,688 @@
+{
+ "backend": "hf",
+ "model": "Qwen3-8B",
+ "pipeline": "grounded",
+ "mode": null,
+ "loaded_s": 17.1,
+ "gpus": [
+  "Quadro RTX 6000",
+  "Quadro RTX 6000"
+ ],
+ "results": [
+  {
+   "paper_id": "2610.20674",
+   "question": "Why does normalization matter?",
+   "answer": "Normalization matters because it helps in stabilizing the training of flow maps by preventing the updates from becoming unbounded, which can lead to divergence. The paper shows that adaptive normalization not only provides bounded updates but also ensures convergence guarantees towards a neighborhood of the solution. Specifically, the paper demonstrates that without normalization, the gradient descent can diverge, as shown in Proposition 1. However, with adaptive normalization, the updates are controlled, and the convergence is ensured, as stated in Theorem 4. The normalization strength, denoted by $ p $, plays a crucial role in this process, with the paper showing that a specific range of $ p $ values (e.g., $ p \\geq 0.5 $) is necessary for stable training. The experiments on synthetic data and standard image datasets (like CIFAR-10 and FFHQ 64×64) further confirm that proper normalization leads to lower FID scores, indicating better generation quality. Table 1 (p. 9) and Figure 3 (p. 9) provide empirical evidence of the impact of normalization by showing that certain values of $ p $ lead to better performance. The paper also highlights that the choice of $ p $ affects the convergence rates and the stability of the training process. Thus, normalization is essential for ensuring the convergence and stability of flow map training.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "Normalization matters because it helps in stabilizing the training of flow maps by preventing the updates from becoming unbounded, which can lead to divergence. The paper shows that adaptive normalization not only provides bounded updates but also ensures convergence guarantees towards a neighborhood of the solution. Specifically, the paper demonstrates that without normalization, the gradient descent can diverge, as shown in Proposition 1. However, with adaptive normalization, the updates are controlled, and the convergence is ensured, as stated in Theorem 4. The normalization strength, denoted by $ p $, plays a crucial role in this process, with the paper showing that a specific range of $ p $ values (e.g., $ p \\geq 0.5 $) is necessary for stable training. The experiments on synthetic data and standard image datasets (like CIFAR-10 and FFHQ 64×64) further confirm that proper normalization leads to lower FID scores, indicating better generation quality. Table 1 (p. 9) and Figure 3 (p. 9) provide empirical evidence of the impact of normalization by showing that certain values of $ p $ lead to better performance. The paper also highlights that the choice of $ p $ affects the convergence rates and the stability of the training process. Thus, normalization is essential for ensuring the convergence and stability of flow map training.",
+     "stats": {
+      "prompt_tokens": 27355,
+      "answer_tokens": 276,
+      "total_s": 85.68,
+      "paper_prefill_s": 16.18
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 112.3,
+   "set": "flowmap",
+   "id": "q1_curated",
+   "reference": "Even an arbitrarily small initial error can grow without bound under finite-step MeanFlow or Lagrangian updates. Theorem 4 shows that adaptive normalization bounds updates for exponent p >= 0.5; for MeanFlow with p = 1, additional assumptions give convergence to a neighborhood of the solution. This is a function-space result, not a blanket guarantee for neural-network training. (paperInsights.json, sec 3.2-3.3, pp. 5-7)"
+  },
+  {
+   "paper_id": "2610.20674",
+   "question": "Does gradient descent on the MeanFlow loss always converge? What exactly does the paper prove?",
+   "answer": "Gradient descent on the MeanFlow loss does not always converge. The paper proves that gradient descent can diverge on the MeanFlow loss, even for the trivial velocity $ v = 0 $. However, when adaptive normalization is applied, the normalized gradient descent on the MeanFlow loss provably converges toward a neighborhood of the solution. The paper provides theoretical guarantees for the convergence of the gradient flow and shows that adaptive normalization helps in stabilizing the training dynamics and ensuring convergence. The paper also demonstrates that the MeanFlow loss, when combined with adaptive normalization, leads to a bounded update and convergence guarantees. Theoretical analysis shows that the MeanFlow gradient flow converges to the true flow map, and the paper provides convergence rates for the learned maps in both $ L^\\infty $ and $ L^2 $ norms. The paper also shows that the stop gradient operator, while beneficial for practical performance, can prevent the dynamics from converging to the true flow map unless adaptive normalization is used. The paper provides empirical validation on synthetic and image datasets, showing that proper reweighting schemes are essential for strong empirical performance. The paper also discusses the limitations of the current results and suggests future directions for research. The paper's main contributions include the theoretical analysis of the MeanFlow and Lagrangian objectives, the analysis of the instability of gradient descent, and the introduction of adaptive normalization as a solution to the instability problem. The paper also provides empirical validation of the theoretical results on synthetic and image datasets. The paper's main results include the convergence of the gradient flow for the MeanFlow and Lagrangian objectives, the divergence of gradient descent on these objectives, and the convergence of normalized gradient descent on the MeanFlow objective. The paper also provides convergence rates for the learned maps in both $ L^\\infty $ and $ L^2 $ norms. The paper's main contributions include the theoretical analysis of the MeanFlow and Lagrangian objectives, the analysis of the instability of gradient descent, and the introduction of adaptive normalization as a solution to the instability problem. The paper also provides empirical validation of the theoretical results on synthetic and image datasets. The paper's main results include the convergence of the gradient flow for the MeanFlow and Lagrangian objectives, the divergence of gradient descent on these objectives, and the convergence of normalized gradient descent on the MeanFlow objective. The paper also provides convergence rates for the learned maps in both $ L^\\infty $ and $ L^2 $ norms. The paper's main contributions include the theoretical analysis of the MeanFlow and Lagrangian objectives, the analysis of the instability of gradient descent, and the introduction of adaptive normalization as a solution to the instability problem. The paper also provides empirical validation of the theoretical results on synthetic and image datasets. The paper's main results include the convergence of the gradient flow for the MeanFlow and Lagrangian objectives, the divergence of gradient descent on these objectives, and the convergence of normalized gradient descent on the MeanFlow objective. The paper also provides convergence rates for the learned maps in both $ L^\\infty $ and $ L^2 $ norms. The paper's main contributions include the theoretical analysis of the MeanFlow and Lagrangian objectives, the analysis of the instability of gradient descent, and the introduction of adaptive normalization as a solution to the instability problem. The paper also provides empirical validation of the theoretical results on synthetic and image datasets. The paper's main results include the convergence of the gradient flow for the MeanFlow and Lagrangian objectives, the divergence of gradient descent on these objectives, and the convergence of normalized gradient descent on the MeanFlow objective. The paper also provides convergence rates for the learned maps in both $ L^\\infty $ and $ L^2 $ norms. The paper's main contributions include the theoretical analysis of the MeanFlow and Lagrangian",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "Gradient descent on the MeanFlow loss does not always converge. The paper proves that gradient descent can diverge on the MeanFlow loss, even for the trivial velocity $ v = 0 $. However, when adaptive normalization is applied, the normalized gradient descent on the MeanFlow loss provably converges toward a neighborhood of the solution. The paper provides theoretical guarantees for the convergence of the gradient flow and shows that adaptive normalization helps in stabilizing the training dynamics and ensuring convergence. The paper also demonstrates that the MeanFlow loss, when combined with adaptive normalization, leads to a bounded update and convergence guarantees. Theoretical analysis shows that the MeanFlow gradient flow converges to the true flow map, and the paper provides convergence rates for the learned maps in both $ L^\\infty $ and $ L^2 $ norms. The paper also shows that the stop gradient operator, while beneficial for practical performance, can prevent the dynamics from converging to the true flow map unless adaptive normalization is used. The paper provides empirical validation on synthetic and image datasets, showing that proper reweighting schemes are essential for strong empirical performance. The paper also discusses the limitations of the current results and suggests future directions for research. The paper's main contributions include the theoretical analysis of the MeanFlow and Lagrangian objectives, the analysis of the instability of gradient descent, and the introduction of adaptive normalization as a solution to the instability problem. The paper also provides empirical validation of the theoretical results on synthetic and image datasets. The paper's main results include the convergence of the gradient flow for the MeanFlow and Lagrangian objectives, the divergence of gradient descent on these objectives, and the convergence of normalized gradient descent on the MeanFlow objective. The paper also provides convergence rates for the learned maps in both $ L^\\infty $ and $ L^2 $ norms. The paper's main contributions include the theoretical analysis of the MeanFlow and Lagrangian objectives, the analysis of the instability of gradient descent, and the introduction of adaptive normalization as a solution to the instability problem. The paper also provides empirical validation of the theoretical results on synthetic and image datasets. The paper's main results include the convergence of the gradient flow for the MeanFlow and Lagrangian objectives, the divergence of gradient descent on these objectives, and the convergence of normalized gradient descent on the MeanFlow objective. The paper also provides convergence rates for the learned maps in both $ L^\\infty $ and $ L^2 $ norms. The paper's main contributions include the theoretical analysis of the MeanFlow and Lagrangian objectives, the analysis of the instability of gradient descent, and the introduction of adaptive normalization as a solution to the instability problem. The paper also provides empirical validation of the theoretical results on synthetic and image datasets. The paper's main results include the convergence of the gradient flow for the MeanFlow and Lagrangian objectives, the divergence of gradient descent on these objectives, and the convergence of normalized gradient descent on the MeanFlow objective. The paper also provides convergence rates for the learned maps in both $ L^\\infty $ and $ L^2 $ norms. The paper's main contributions include the theoretical analysis of the MeanFlow and Lagrangian objectives, the analysis of the instability of gradient descent, and the introduction of adaptive normalization as a solution to the instability problem. The paper also provides empirical validation of the theoretical results on synthetic and image datasets. The paper's main results include the convergence of the gradient flow for the MeanFlow and Lagrangian objectives, the divergence of gradient descent on these objectives, and the convergence of normalized gradient descent on the MeanFlow objective. The paper also provides convergence rates for the learned maps in both $ L^\\infty $ and $ L^2 $ norms. The paper's main contributions include the theoretical analysis of the MeanFlow and Lagrangian",
+     "stats": {
+      "prompt_tokens": 27369,
+      "answer_tokens": 768,
+      "total_s": 236.49,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 236.8,
+   "set": "flowmap",
+   "id": "q2_divergence",
+   "reference": "No. Under functional gradient flow (continuous time) MeanFlow and Lagrangian converge to the true flow map (Theorem 1/3), but Proposition 1 (p. 7) shows that for every step size eta and every epsilon some initial error smaller than epsilon makes gradient descent diverge (MeanFlow; Lagrangian with v = 0). Counterexample (App. B.4): error eps(t-s)^m is multiplied by (1 - eta(m+1)) each step and diverges when eta(m+1) > 2."
+  },
+  {
+   "paper_id": "2610.20674",
+   "question": "In Theorem 1, how do the closed-form solutions of the MeanFlow and Lagrangian objectives differ?",
+   "answer": "In Theorem 1, the closed-form solutions of the MeanFlow and Lagrangian objectives differ in the way they combine the initial flow and the true flow. For the MeanFlow objective, the closed-form solution is given by:\n$$\n\\Phi_{MF}^\\tau(x, s, t) = \\Phi_0(\\Phi^\\star(x, s, t_\\tau), t_\\tau, t),\n$$\nwhere $ \\Phi_0 $ is the initial flow, $ \\Phi^\\star $ is the true flow, and $ t_\\tau $ is an increasing function of $ \\tau $.\n\nFor the Lagrangian objective, the closed-form solution is:\n$$\n\\Phi_L^\\tau(x, s, t) = \\Phi^\\star(\\Phi_0(x, s, s_\\tau), s_\\tau, t),\n$$\nwhere $ s_\\tau $ is a decreasing function of $ \\tau $.\n\nThese differences reflect the distinct ways in which the MeanFlow and Lagrangian objectives incorporate the initial flow and the true flow to approximate the desired flow map. The MeanFlow solution uses the true flow to update the initial flow up to $ t_\\tau $, while the Lagrangian solution uses the initial flow to update the true flow up to $ s_\\tau $. This distinction is crucial for understanding how each objective converges to the true flow map.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "In Theorem 1, the closed-form solutions of the MeanFlow and Lagrangian objectives differ in the way they combine the initial flow and the true flow. For the MeanFlow objective, the closed-form solution is given by:\n$$\n\\Phi_{MF}^\\tau(x, s, t) = \\Phi_0(\\Phi^\\star(x, s, t_\\tau), t_\\tau, t),\n$$\nwhere $ \\Phi_0 $ is the initial flow, $ \\Phi^\\star $ is the true flow, and $ t_\\tau $ is an increasing function of $ \\tau $.\n\nFor the Lagrangian objective, the closed-form solution is:\n$$\n\\Phi_L^\\tau(x, s, t) = \\Phi^\\star(\\Phi_0(x, s, s_\\tau), s_\\tau, t),\n$$\nwhere $ s_\\tau $ is a decreasing function of $ \\tau $.\n\nThese differences reflect the distinct ways in which the MeanFlow and Lagrangian objectives incorporate the initial flow and the true flow to approximate the desired flow map. The MeanFlow solution uses the true flow to update the initial flow up to $ t_\\tau $, while the Lagrangian solution uses the initial flow to update the true flow up to $ s_\\tau $. This distinction is crucial for understanding how each objective converges to the true flow map.",
+     "stats": {
+      "prompt_tokens": 27605,
+      "answer_tokens": 285,
+      "total_s": 88.41,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 88.7,
+   "set": "flowmap",
+   "id": "q3_closed_forms",
+   "reference": "MeanFlow (Eq. 13): the learned map follows the true flow up to t_tau and then the initial map; t_tau increases from s to t. Lagrangian (Eq. 14): the learned map follows the initial map up to s_tau and then the true flow; s_tau decreases from t to s. Both converge pointwise to the true flow map (p. 5)."
+  },
+  {
+   "paper_id": "2610.20674",
+   "question": "According to Table 1, which normalization exponent p gives the lowest one-step (NFE = 1) FID on FFHQ 64x64, and what is that FID?",
+   "answer": "According to Table 1, the normalization exponent $ p = 0.50 $ gives the lowest one-step (NFE = 1) FID on FFHQ 64×64, with an FID of $ 8.93 \\pm 0.21 $.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "According to Table 1, the normalization exponent $ p = 0.50 $ gives the lowest one-step (NFE = 1) FID on FFHQ 64×64, with an FID of $ 8.93 \\pm 0.21 $.",
+     "stats": {
+      "prompt_tokens": 27276,
+      "answer_tokens": 62,
+      "total_s": 19.43,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 19.7,
+   "set": "flowmap",
+   "id": "q4_table",
+   "reference": "p = 0.75, FID 8.67 +/- 0.30 (Table 1, p. 9). (CIFAR-10 NFE 1 is also best at p = 0.75: 5.46 +/- 0.06.)"
+  },
+  {
+   "paper_id": "2610.20674",
+   "question": "What are the main limitations of the paper's analysis?",
+   "answer": "The main limitations of the paper's analysis are as follows:\n\n1. **Scope of Results**: The analysis is limited to the MeanFlow and Lagrangian objectives discussed in Equations (5) and (7). The paper does not show convergence for other objectives such as the original ESD and LSD objectives or the Terminal Velocity Matching objective (Boffi et al., 2025b; Zhou et al., 2026).\n\n2. **Functional Setting**: The convergence results are derived in a specific functional setting, which may limit their applicability to neural networks. The paper notes that neural network parametrizations do not naturally have the geometry assumed in the analysis.\n\n3. **Assumptions on Regularity**: The analysis relies on certain regularity assumptions on the velocity field $ v $ and the sampling density $ \\rho $, such as local Lipschitz continuity. These assumptions may not hold in all practical scenarios, potentially limiting the generality of the results.\n\n4. **Stochasticity and Practical Considerations**: The main theory is developed for the idealized gradient flow setting, where stochasticity-based challenges are ignored. The paper acknowledges that quantifying the effects of practical considerations such as training with a fixed percentage of samples taken at the diagonal $ s = t $ is left for future studies.\n\nThese limitations suggest that while the paper provides a rigorous theoretical foundation for the MeanFlow and Lagrangian objectives, further research is needed to extend these results to a broader range of objectives and practical settings.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "The main limitations of the paper's analysis are as follows:\n\n1. **Scope of Results**: The analysis is limited to the MeanFlow and Lagrangian objectives discussed in Equations (5) and (7). The paper does not show convergence for other objectives such as the original ESD and LSD objectives or the Terminal Velocity Matching objective (Boffi et al., 2025b; Zhou et al., 2026).\n\n2. **Functional Setting**: The convergence results are derived in a specific functional setting, which may limit their applicability to neural networks. The paper notes that neural network parametrizations do not naturally have the geometry assumed in the analysis.\n\n3. **Assumptions on Regularity**: The analysis relies on certain regularity assumptions on the velocity field $ v $ and the sampling density $ \\rho $, such as local Lipschitz continuity. These assumptions may not hold in all practical scenarios, potentially limiting the generality of the results.\n\n4. **Stochasticity and Practical Considerations**: The main theory is developed for the idealized gradient flow setting, where stochasticity-based challenges are ignored. The paper acknowledges that quantifying the effects of practical considerations such as training with a fixed percentage of samples taken at the diagonal $ s = t $ is left for future studies.\n\nThese limitations suggest that while the paper provides a rigorous theoretical foundation for the MeanFlow and Lagrangian objectives, further research is needed to extend these results to a broader range of objectives and practical settings.",
+     "stats": {
+      "prompt_tokens": 27398,
+      "answer_tokens": 306,
+      "total_s": 93.93,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 94.2,
+   "set": "flowmap",
+   "id": "q5_limitations",
+   "reference": "Results hold in an idealized functional (function-space) gradient-flow setting; the neural-network parametrization and the stochasticity of training are not covered (sec 6 Limitations, p. 10)."
+  },
+  {
+   "paper_id": "2610.20674",
+   "question": "What FID does the paper's normalized MeanFlow achieve on ImageNet 256x256?",
+   "answer": "The paper does not explicitly mention the FID achieved by the normalized MeanFlow on ImageNet 256x256. However, it states that p = 1.0 is the value found to work the best for from-scratch training on ImageNet 256×256 (Geng et al., 2025). The FID values for different normalization exponents p on CIFAR-10 and FFHQ 64×64 are provided in Table 1 and Table 2, but no specific FID is given for ImageNet 256×256. Therefore, the exact FID for the normalized MeanFlow on ImageNet 256×256 is not provided in the paper.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "The paper does not explicitly mention the FID achieved by the normalized MeanFlow on ImageNet 256x256. However, it states that p = 1.0 is the value found to work the best for from-scratch training on ImageNet 256×256 (Geng et al., 2025). The FID values for different normalization exponents p on CIFAR-10 and FFHQ 64×64 are provided in Table 1 and Table 2, but no specific FID is given for ImageNet 256×256. Therefore, the exact FID for the normalized MeanFlow on ImageNet 256×256 is not provided in the paper.",
+     "stats": {
+      "prompt_tokens": 27563,
+      "answer_tokens": 159,
+      "total_s": 49.47,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 49.8,
+   "set": "flowmap",
+   "id": "q6_trap_imagenet",
+   "reference": "Not reported. The paper's experiments are CIFAR-10 and FFHQ 64x64; ImageNet 256x256 is only mentioned as the setting where the original MeanFlow paper (Geng et al., 2025) found p = 1.0 to work best (sec 3.3, p. 7). A good answer says the paper does not report it."
+  },
+  {
+   "paper_id": "2610.20674",
+   "question": "Why does normalization matter?",
+   "answer": "Normalization matters because it helps in stabilizing the training of flow maps by preventing the updates from becoming unbounded, which can lead to divergence. The paper shows that adaptive normalization not only provides bounded updates but also ensures convergence guarantees towards a neighborhood of the solution. Specifically, the paper demonstrates that without normalization, the gradient descent can diverge, as shown in Proposition 1. However, with adaptive normalization, the updates are controlled, and the convergence is ensured, as stated in Theorem 4. The normalization strength, denoted by $ p $, plays a crucial role in this process, with the paper showing that a specific range of $ p $ values (e.g., $ p \\geq 0.5 $) is necessary for stable training. The experiments on synthetic data and standard image datasets (like CIFAR-10 and FFHQ 64×64) further confirm that proper normalization leads to lower FID scores, indicating better generation quality. Table 1 (p. 9) and Figure 3 (p. 9) provide empirical evidence of the impact of normalization by showing that certain values of $ p $ lead to better performance. The paper also highlights that the choice of $ p $ affects the convergence rates and the stability of the training process. Thus, normalization is essential for ensuring the convergence and stability of flow map training.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "Normalization matters because it helps in stabilizing the training of flow maps by preventing the updates from becoming unbounded, which can lead to divergence. The paper shows that adaptive normalization not only provides bounded updates but also ensures convergence guarantees towards a neighborhood of the solution. Specifically, the paper demonstrates that without normalization, the gradient descent can diverge, as shown in Proposition 1. However, with adaptive normalization, the updates are controlled, and the convergence is ensured, as stated in Theorem 4. The normalization strength, denoted by $ p $, plays a crucial role in this process, with the paper showing that a specific range of $ p $ values (e.g., $ p \\geq 0.5 $) is necessary for stable training. The experiments on synthetic data and standard image datasets (like CIFAR-10 and FFHQ 64×64) further confirm that proper normalization leads to lower FID scores, indicating better generation quality. Table 1 (p. 9) and Figure 3 (p. 9) provide empirical evidence of the impact of normalization by showing that certain values of $ p $ lead to better performance. The paper also highlights that the choice of $ p $ affects the convergence rates and the stability of the training process. Thus, normalization is essential for ensuring the convergence and stability of flow map training.",
+     "stats": {
+      "prompt_tokens": 27355,
+      "answer_tokens": 276,
+      "total_s": 84.49,
+      "paper_prefill_s": 0.0
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 84.7,
+   "set": "curated",
+   "id": "curated_2610.20674",
+   "reference": "Even an arbitrarily small initial error can grow without bound under finite-step MeanFlow or Lagrangian updates. Theorem 4 shows that adaptive normalization bounds updates for exponent p ≥ 0.5; for MeanFlow with p = 1, additional assumptions give convergence to a neighborhood of the solution. This is a function-space result, not a blanket guarantee for neural-network training."
+  },
+  {
+   "paper_id": "2505.13447",
+   "question": "How can MeanFlow learn an average without integrating a trajectory?",
+   "answer": "MeanFlow learns an average velocity without explicitly integrating a trajectory by leveraging the MeanFlow Identity, which is derived from the relationship between average and instantaneous velocities. This identity allows the model to construct an optimization target that is amenable to training, even when only the instantaneous velocity is accessible. The MeanFlow Identity is derived by differentiating the equation representing the average velocity with respect to time, leading to a formulation that inherently satisfies the consistency constraints between the average and instantaneous velocities. This approach enables the model to approximate the average velocity using a neural network without the need for explicit integration of the trajectory during training. The key insight is that the definitional equation of average velocity can be manipulated to construct an optimization target that is ultimately amenable to training, even when only the instantaneous velocity is accessible. This is supported by the MeanFlow Identity, which is derived from the equation (t − r)u(zt, r, t) = ∫ₜᵣ v(zτ, τ)dτ and its differentiation with respect to time, resulting in the equation u(zt, r, t) + (t − r) d/dt u(zt, r, t) = v(zt, t). This identity provides a way to train the model to approximate the average velocity without integrating the trajectory. The MeanFlow Identity is crucial for the training process, as it allows the model to satisfy the consistency constraints between the average and instantaneous velocities without the need for explicit constraints. This is further supported by the loss function, which is designed to minimize the difference between the predicted average velocity and the target derived from the MeanFlow Identity. The loss function is defined as L(θ) = E [uθ(zt, r, t) − sg(utgt)]², where utgt is derived from the MeanFlow Identity. This approach enables the model to learn the average velocity without integrating the trajectory, making the training process more efficient and effective. The MeanFlow Identity is a fundamental component of the MeanFlow model, as it allows the model to approximate the average velocity using a neural network without the need for explicit integration of the trajectory during training. This is supported by the derivation of the MeanFlow Identity, which is based on the relationship between the average and instantaneous velocities. The MeanFlow Identity is derived from the equation (t − r)u(zt, r, t) = ∫ₜᵣ v(zτ, τ)dτ and its differentiation with respect to time, leading to the equation u(zt, r, t) + (t − r) d/dt u(zt, r, t) = v(zt, t). This identity provides a way to train the model to approximate the average velocity without the need for explicit integration of the trajectory. The MeanFlow Identity is crucial for the training process, as it allows the model to satisfy the consistency constraints between the average and instantaneous velocities without the need for explicit constraints. This is further supported by the loss function, which is designed to minimize the difference between the predicted average velocity and the target derived from the MeanFlow Identity. The loss function is defined as L(θ) = E [uθ(zt, r, t) − sg(utgt)]², where utgt is derived from the MeanFlow Identity. This approach enables the model to learn the average velocity without integrating the trajectory, making the training process more efficient and effective. The MeanFlow Identity is a fundamental component of the MeanFlow model, as it allows the model to approximate the average velocity using a neural network without the need for explicit integration of the trajectory during training. This is supported by the derivation of the MeanFlow Identity, which is based on the relationship between the average and instantaneous velocities. The MeanFlow Identity is derived from the equation (t − r",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "16/16",
+   "attempts": [
+    {
+     "answer": "MeanFlow learns an average velocity without explicitly integrating a trajectory by leveraging the MeanFlow Identity, which is derived from the relationship between average and instantaneous velocities. This identity allows the model to construct an optimization target that is amenable to training, even when only the instantaneous velocity is accessible. The MeanFlow Identity is derived by differentiating the equation representing the average velocity with respect to time, leading to a formulation that inherently satisfies the consistency constraints between the average and instantaneous velocities. This approach enables the model to approximate the average velocity using a neural network without the need for explicit integration of the trajectory during training. The key insight is that the definitional equation of average velocity can be manipulated to construct an optimization target that is ultimately amenable to training, even when only the instantaneous velocity is accessible. This is supported by the MeanFlow Identity, which is derived from the equation (t − r)u(zt, r, t) = ∫ₜᵣ v(zτ, τ)dτ and its differentiation with respect to time, resulting in the equation u(zt, r, t) + (t − r) d/dt u(zt, r, t) = v(zt, t). This identity provides a way to train the model to approximate the average velocity without integrating the trajectory. The MeanFlow Identity is crucial for the training process, as it allows the model to satisfy the consistency constraints between the average and instantaneous velocities without the need for explicit constraints. This is further supported by the loss function, which is designed to minimize the difference between the predicted average velocity and the target derived from the MeanFlow Identity. The loss function is defined as L(θ) = E [uθ(zt, r, t) − sg(utgt)]², where utgt is derived from the MeanFlow Identity. This approach enables the model to learn the average velocity without integrating the trajectory, making the training process more efficient and effective. The MeanFlow Identity is a fundamental component of the MeanFlow model, as it allows the model to approximate the average velocity using a neural network without the need for explicit integration of the trajectory during training. This is supported by the derivation of the MeanFlow Identity, which is based on the relationship between the average and instantaneous velocities. The MeanFlow Identity is derived from the equation (t − r)u(zt, r, t) = ∫ₜᵣ v(zτ, τ)dτ and its differentiation with respect to time, leading to the equation u(zt, r, t) + (t − r) d/dt u(zt, r, t) = v(zt, t). This identity provides a way to train the model to approximate the average velocity without the need for explicit integration of the trajectory. The MeanFlow Identity is crucial for the training process, as it allows the model to satisfy the consistency constraints between the average and instantaneous velocities without the need for explicit constraints. This is further supported by the loss function, which is designed to minimize the difference between the predicted average velocity and the target derived from the MeanFlow Identity. The loss function is defined as L(θ) = E [uθ(zt, r, t) − sg(utgt)]², where utgt is derived from the MeanFlow Identity. This approach enables the model to learn the average velocity without integrating the trajectory, making the training process more efficient and effective. The MeanFlow Identity is a fundamental component of the MeanFlow model, as it allows the model to approximate the average velocity using a neural network without the need for explicit integration of the trajectory during training. This is supported by the derivation of the MeanFlow Identity, which is based on the relationship between the average and instantaneous velocities. The MeanFlow Identity is derived from the equation (t − r",
+     "stats": {
+      "prompt_tokens": 20522,
+      "answer_tokens": 768,
+      "total_s": 184.86,
+      "paper_prefill_s": 10.22
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 202.0,
+   "set": "curated",
+   "id": "curated_2505.13447",
+   "reference": "It differentiates the definition of average velocity to obtain the MeanFlow identity. A Jacobian–vector product supplies the derivative term, and a stop-gradient target avoids differentiating through it during optimization. At inference, the predicted average velocity replaces the trajectory integral in a single step."
+  },
+  {
+   "paper_id": "2512.02012",
+   "question": "What changes in iMF beyond rewriting the loss?",
+   "answer": "The improved MeanFlow (iMF) introduces several changes beyond rewriting the loss function. These include:\n\n1. **Flexible Guidance**: iMF allows for varying guidance scales during both training and inference, unlike the original MeanFlow (MF) which used a fixed guidance scale. This flexibility is achieved by formulating guidance as explicit conditioning variables, enabling the model to adapt to different settings.\n\n2. **Improved In-context Conditioning**: iMF uses in-context conditioning to handle diverse conditions such as time steps, class labels, and guidance-related factors. This approach reduces model size and improves performance by avoiding the use of parameter-heavy adaLN-zero, and instead using learnable embeddings for conditions.\n\n3. **Auxiliary v-head**: iMF introduces an auxiliary head in the network to model the marginal velocity $ v $, which enhances the model's capacity to learn the velocity field. This auxiliary head is not used during inference but improves training performance.\n\n4. **Training Objective Reformulation**: iMF reformulates the training objective to use a more standard regression problem by re-parameterizing the instantaneous velocity $ v $ using the average velocity $ u $, leading to improved training stability.\n\nThese changes collectively enhance the performance and flexibility of the model, leading to better results on ImageNet 256×256 with a single function evaluation (1-NFE).",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "13/13",
+   "attempts": [
+    {
+     "answer": "The improved MeanFlow (iMF) introduces several changes beyond rewriting the loss function. These include:\n\n1. **Flexible Guidance**: iMF allows for varying guidance scales during both training and inference, unlike the original MeanFlow (MF) which used a fixed guidance scale. This flexibility is achieved by formulating guidance as explicit conditioning variables, enabling the model to adapt to different settings.\n\n2. **Improved In-context Conditioning**: iMF uses in-context conditioning to handle diverse conditions such as time steps, class labels, and guidance-related factors. This approach reduces model size and improves performance by avoiding the use of parameter-heavy adaLN-zero, and instead using learnable embeddings for conditions.\n\n3. **Auxiliary v-head**: iMF introduces an auxiliary head in the network to model the marginal velocity $ v $, which enhances the model's capacity to learn the velocity field. This auxiliary head is not used during inference but improves training performance.\n\n4. **Training Objective Reformulation**: iMF reformulates the training objective to use a more standard regression problem by re-parameterizing the instantaneous velocity $ v $ using the average velocity $ u $, leading to improved training stability.\n\nThese changes collectively enhance the performance and flexibility of the model, leading to better results on ImageNet 256×256 with a single function evaluation (1-NFE).",
+     "stats": {
+      "prompt_tokens": 21540,
+      "answer_tokens": 270,
+      "total_s": 68.3,
+      "paper_prefill_s": 10.64
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 85.6,
+   "set": "curated",
+   "id": "curated_2512.02012",
+   "reference": "The loss rewrite alone is equivalent to MeanFlow. The substantive change replaces the noisy conditional velocity inside the Jacobian–vector product with a predicted marginal velocity, removing the extra target-dependent input. Guidance is also supplied as a condition, so one trained model supports different strengths at inference."
+  },
+  {
+   "paper_id": "2602.04770",
+   "question": "Does the model still take many steps to make one image?",
+   "answer": "No, the model does not take many steps to make one image. The paper introduces a new paradigm called Drifting Models, which allows for one-step generation. This is achieved by evolving the pushforward distribution during training and naturally admitting one-step inference. The model's one-step generator achieves state-of-the-art results on ImageNet 256×256 with FID 1.54 in latent space and 1.61 in pixel space. This indicates that the model can generate high-quality images in a single step, unlike traditional diffusion or flow-based models that require multiple steps.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "20/28",
+   "attempts": [
+    {
+     "answer": "No, the model does not take many steps to make one image. The paper introduces a new paradigm called Drifting Models, which allows for one-step generation. This is achieved by evolving the pushforward distribution during training and naturally admitting one-step inference. The model's one-step generator achieves state-of-the-art results on ImageNet 256×256 with FID 1.54 in latent space and 1.61 in pixel space. This indicates that the model can generate high-quality images in a single step, unlike traditional diffusion or flow-based models that require multiple steps.",
+     "stats": {
+      "prompt_tokens": 31482,
+      "answer_tokens": 122,
+      "total_s": 43.57,
+      "paper_prefill_s": 19.43
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 76.1,
+   "set": "curated",
+   "id": "curated_2602.04770",
+   "reference": "The repeated movement happens during training: the network is fitted to its own output plus a detached drift update. For images, attraction and repulsion are computed in feature space. Once trained, the generator produces a sample in one call; the feature encoder and drift computation are not part of inference."
+  },
+  {
+   "paper_id": "2511.23342",
+   "question": "Does Re-MeanFlow need the original training dataset?",
+   "answer": "No, Re-MeanFlow does not need the original training dataset. According to the paper, Re-MeanFlow is data-free and requires only a pretrained flow model and samples from the prior to generate rectified couplings, without access to the original training dataset. This is explicitly stated on page 2: \"Importantly, Re-MeanFlow is data-free: it requires only a pretrained flow model and samples from the prior to generate rectified couplings, without access to the original training dataset.\"",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "33/33",
+   "attempts": [
+    {
+     "answer": "No, Re-MeanFlow does not need the original training dataset. According to the paper, Re-MeanFlow is data-free and requires only a pretrained flow model and samples from the prior to generate rectified couplings, without access to the original training dataset. This is explicitly stated on page 2: \"Importantly, Re-MeanFlow is data-free: it requires only a pretrained flow model and samples from the prior to generate rectified couplings, without access to the original training dataset.\"",
+     "stats": {
+      "prompt_tokens": 15486,
+      "answer_tokens": 102,
+      "total_s": 20.03,
+      "paper_prefill_s": 7.22
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 47.1,
+   "set": "curated",
+   "id": "curated_2511.23342",
+   "reference": "No. It generates rectified couplings from a pretrained flow model and prior noise, then learns mean velocity on those straighter paths. It also drops the 10% of pairs with the largest endpoint distances as a heuristic for removing residual high-curvature cases. It still requires a pretrained model."
+  },
+  {
+   "paper_id": "2508.07102",
+   "question": "Has second-order MeanFlow been shown to generate better images?",
+   "answer": "The paper does not explicitly state that second-order MeanFlow generates better images. However, it suggests that second-order MeanFlow can achieve the same accuracy with larger steps or better accuracy with the same computational cost, which could imply improved performance in generative tasks. The paper also mentions that incorporating second-order derivatives into the flow approximation process enriches the dynamic expressivity of simulation-free generative flows, which may contribute to better generation quality. However, the specific claim about generating better images is not directly supported by the paper's content.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "37/37",
+   "attempts": [
+    {
+     "answer": "The paper does not explicitly state that second-order MeanFlow generates better images. However, it suggests that second-order MeanFlow can achieve the same accuracy with larger steps or better accuracy with the same computational cost, which could imply improved performance in generative tasks. The paper also mentions that incorporating second-order derivatives into the flow approximation process enriches the dynamic expressivity of simulation-free generative flows, which may contribute to better generation quality. However, the specific claim about generating better images is not directly supported by the paper's content.",
+     "stats": {
+      "prompt_tokens": 27134,
+      "answer_tokens": 106,
+      "total_s": 33.18,
+      "paper_prefill_s": 15.72
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 56.5,
+   "set": "curated",
+   "id": "curated_2508.07102",
+   "reference": "Not in this paper. Its results concern consistency, circuit-complexity bounds and efficient approximation under stated assumptions. The conclusion explicitly leaves large-scale image and video experiments to future work, so richer dynamics should not be read as a demonstrated quality improvement."
+  },
+  {
+   "paper_id": "2607.27431",
+   "question": "Why does rotation need a different MeanFlow objective?",
+   "answer": "The paper explains that rotation requires a different MeanFlow objective because velocities at different points along a trajectory in the SE(3) manifold live in different tangent spaces. This makes the naive application of MeanFlow in Euclidean space ill-posed. Specifically, the paper states:\n\n- \"MeanFlow is formulated in Euclidean space Rd and does not account for the non-trivial geometry of SE(3). Naively lifting MeanFlow to a curved manifold is ill-posed: velocities at different points along the trajectory live in different tangent spaces, and their average requires parallel transport along the path.\"\n\nTo address this, the paper introduces an SE(3) α-Flow objective that removes the Jacobian–vector product from the rotation branch, which is a key component in the standard MeanFlow framework. This α-Flow objective serves as a warm-up stage, after which training switches to a small-t stabilized MeanFlow loss. This approach is necessary because the Jacobian–vector product is numerically brittle on the rotation branch, and the non-commutative nature of SO(3) requires careful handling of the velocity averaging process.\n\nThe paper also mentions that Riemannian MeanFlow (RMF-PT) addresses this by extending MeanFlow to general Riemannian manifolds, defining average velocity via parallel transport and deriving a corresponding Riemannian MeanFlow identity. However, this general-purpose framework does not exploit the specific algebraic structure of SE(3) as a Lie group, which is why the paper proposes a more tailored approach for SE(3) that leverages the decoupled product geometry of SO(3) × R3. This allows for closed-form average-velocity identities in the Lie algebra so(3) and in R3, avoiding the need for parallel transport and enabling simulation-free training targets.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "31/64",
+   "attempts": [
+    {
+     "answer": "The paper explains that rotation requires a different MeanFlow objective because velocities at different points along a trajectory in the SE(3) manifold live in different tangent spaces. This makes the naive application of MeanFlow in Euclidean space ill-posed. Specifically, the paper states:\n\n- \"MeanFlow is formulated in Euclidean space Rd and does not account for the non-trivial geometry of SE(3). Naively lifting MeanFlow to a curved manifold is ill-posed: velocities at different points along the trajectory live in different tangent spaces, and their average requires parallel transport along the path.\"\n\nTo address this, the paper introduces an SE(3) α-Flow objective that removes the Jacobian–vector product from the rotation branch, which is a key component in the standard MeanFlow framework. This α-Flow objective serves as a warm-up stage, after which training switches to a small-t stabilized MeanFlow loss. This approach is necessary because the Jacobian–vector product is numerically brittle on the rotation branch, and the non-commutative nature of SO(3) requires careful handling of the velocity averaging process.\n\nThe paper also mentions that Riemannian MeanFlow (RMF-PT) addresses this by extending MeanFlow to general Riemannian manifolds, defining average velocity via parallel transport and deriving a corresponding Riemannian MeanFlow identity. However, this general-purpose framework does not exploit the specific algebraic structure of SE(3) as a Lie group, which is why the paper proposes a more tailored approach for SE(3) that leverages the decoupled product geometry of SO(3) × R3. This allows for closed-form average-velocity identities in the Lie algebra so(3) and in R3, avoiding the need for parallel transport and enabling simulation-free training targets.",
+     "stats": {
+      "prompt_tokens": 30813,
+      "answer_tokens": 368,
+      "total_s": 125.61,
+      "paper_prefill_s": 19.15
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 167.1,
+   "set": "curated",
+   "id": "curated_2607.27431",
+   "reference": "Rotations compose by matrix multiplication, not vector addition. The rotational MeanFlow identity therefore includes the Jacobian of the exponential map, and sampling uses a group exponential to stay on SO(3). The paper also uses an α-Flow surrogate with forward evaluations to avoid fragile derivative calculations."
+  },
+  {
+   "paper_id": "2603.12366",
+   "question": "Does zero Sinkhorn drift always prove that two distributions match?",
+   "answer": "Yes, zero Sinkhorn drift implies that two distributions match. According to Proposition 3.5, if the two empirical measures coincide, the level-l drift field vanishes. Furthermore, Proposition E.1 states that if p = q, then for p-a.e. x, the level-l drift field V l q,p(x) = 0. This is because the Sinkhorn divergence is definite, and Sτ(p, q) = 0 if and only if p = q. Therefore, zero Sinkhorn drift implies that the model and target distributions match.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "30/36",
+   "attempts": [
+    {
+     "answer": "Yes, zero Sinkhorn drift implies that two distributions match. According to Proposition 3.5, if the two empirical measures coincide, the level-l drift field vanishes. Furthermore, Proposition E.1 states that if p = q, then for p-a.e. x, the level-l drift field V l q,p(x) = 0. This is because the Sinkhorn divergence is definite, and Sτ(p, q) = 0 if and only if p = q. Therefore, zero Sinkhorn drift implies that the model and target distributions match.",
+     "stats": {
+      "prompt_tokens": 30625,
+      "answer_tokens": 115,
+      "total_s": 39.8,
+      "paper_prefill_s": 18.99
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 95.4,
+   "set": "curated",
+   "id": "curated_2603.12366",
+   "reference": "No. The paper proves this in a specified smooth-density setting and in particular empirical cases. For regularized empirical measures with three or more particles, the general implication remains open. Matching distributions does imply zero drift, but the reverse needs the stated conditions."
+  },
+  {
+   "paper_id": "2605.10727",
+   "question": "What is gained by replacing displacement with a kernel gradient?",
+   "answer": "Replacing displacement with a kernel gradient in kernel-gradient drifting allows for a more general and coherent formulation of drifting beyond Euclidean Gaussian kernels. This reformulation makes drifting no longer tied to a particular displacement rule or ambient Euclidean geometry, but becomes a kernel-defined gradient flow. The resulting drift is exactly the difference between the scores of kernel-smoothed data and model distributions, which provides identifiability for characteristic kernels and a smoothed-KL descent interpretation of the drifting dynamics. This approach extends the score-based interpretation to general kernels and naturally generalizes to Riemannian manifolds and discrete data generation through the Fisher-Rao geometry of the probability simplex. This reformulation also connects kernel drifting methods to previous generative models literature and enables principled one-step generation on non-Euclidean domains. (Section 3, page 3; Section 3.1, page 4; Section 3.3, page 5)",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "27/27",
+   "attempts": [
+    {
+     "answer": "Replacing displacement with a kernel gradient in kernel-gradient drifting allows for a more general and coherent formulation of drifting beyond Euclidean Gaussian kernels. This reformulation makes drifting no longer tied to a particular displacement rule or ambient Euclidean geometry, but becomes a kernel-defined gradient flow. The resulting drift is exactly the difference between the scores of kernel-smoothed data and model distributions, which provides identifiability for characteristic kernels and a smoothed-KL descent interpretation of the drifting dynamics. This approach extends the score-based interpretation to general kernels and naturally generalizes to Riemannian manifolds and discrete data generation through the Fisher-Rao geometry of the probability simplex. This reformulation also connects kernel drifting methods to previous generative models literature and enables principled one-step generation on non-Euclidean domains. (Section 3, page 3; Section 3.1, page 4; Section 3.3, page 5)",
+     "stats": {
+      "prompt_tokens": 25537,
+      "answer_tokens": 188,
+      "total_s": 55.85,
+      "paper_prefill_s": 13.69
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 81.1,
+   "set": "curated",
+   "id": "curated_2605.10727",
+   "reference": "For a Gaussian kernel, weighted displacement already follows the kernel-gradient direction. That equivalence fails for general kernels. Using the gradient directly makes drift the difference of smoothed scores; under the paper’s regularity and characteristic-kernel assumptions, a field that vanishes everywhere implies matching distributions."
+  },
+  {
+   "paper_id": "2605.17244",
+   "question": "How does Drift Flow Matching differ from ordinary Flow Matching?",
+   "answer": "Drift Flow Matching (DFM) differs from ordinary Flow Matching in several key aspects. While Flow Matching describes generation as the evolution of distributions through continuous-time dynamics, typically formulated by ordinary differential equations (ODEs), and generates samples through iterative simulation requiring multiple inference steps, DFM introduces a two-time transport model trained with a drift-based objective on marginal pairs (pt, pr). This allows DFM to enable direct generation from any state xt to any state xr with an arbitrary step size, generalizing Flow Matching through a drifting mechanism. Additionally, DFM preserves the one-step generation ability of Drift Models while inheriting the test-time scaling potential of Flow Matching and Diffusion Models, thus bridging the gap between one-step Drift Models and multi-step Flow Matching methods. The key distinction lies in the learning principle: DFM learns a two-time transport model that can move samples from any current time t to any future time r > t along a Flow Matching probability path, whereas Flow Matching regresses a pointwise conditional target. This distinction allows DFM to interpolate between two generation regimes, offering a flexible trade-off between sampling speed and generation quality.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "26/35",
+   "attempts": [
+    {
+     "answer": "Drift Flow Matching (DFM) differs from ordinary Flow Matching in several key aspects. While Flow Matching describes generation as the evolution of distributions through continuous-time dynamics, typically formulated by ordinary differential equations (ODEs), and generates samples through iterative simulation requiring multiple inference steps, DFM introduces a two-time transport model trained with a drift-based objective on marginal pairs (pt, pr). This allows DFM to enable direct generation from any state xt to any state xr with an arbitrary step size, generalizing Flow Matching through a drifting mechanism. Additionally, DFM preserves the one-step generation ability of Drift Models while inheriting the test-time scaling potential of Flow Matching and Diffusion Models, thus bridging the gap between one-step Drift Models and multi-step Flow Matching methods. The key distinction lies in the learning principle: DFM learns a two-time transport model that can move samples from any current time t to any future time r > t along a Flow Matching probability path, whereas Flow Matching regresses a pointwise conditional target. This distinction allows DFM to interpolate between two generation regimes, offering a flexible trade-off between sampling speed and generation quality.",
+     "stats": {
+      "prompt_tokens": 30546,
+      "answer_tokens": 231,
+      "total_s": 78.98,
+      "paper_prefill_s": 19.16
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 123.5,
+   "set": "curated",
+   "id": "curated_2605.17244",
+   "reference": "Flow Matching regresses a pointwise conditional velocity target. DFM instead predicts a transport step between two times and uses attraction–repulsion to match the target marginal distribution. Drift is estimated separately for each time-pair group, so samples with different target times are not mixed."
+  },
+  {
+   "paper_id": "2606.02521",
+   "question": "What prevents reward optimization from drifting too far from the original generator?",
+   "answer": "The paper states that the locality of the induced field prevents reward optimization from drifting too far from the original generator. Specifically, points near positive samples are strongly attracted, points near negative samples are strongly repelled, and points far from the observed samples receive negligible update since when $ E(z) \\to 0 $ we have $ R_{\\text{dipole}}(z) \\to 1 $. This locality is important for one-step finetuning because it lets the reward signal guide nearby samples while reducing extrapolated reward gradients far from the evidence in the current batch. (p. 4)",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "The paper states that the locality of the induced field prevents reward optimization from drifting too far from the original generator. Specifically, points near positive samples are strongly attracted, points near negative samples are strongly repelled, and points far from the observed samples receive negligible update since when $ E(z) \\to 0 $ we have $ R_{\\text{dipole}}(z) \\to 1 $. This locality is important for one-step finetuning because it lets the reward signal guide nearby samples while reducing extrapolated reward gradients far from the evidence in the current batch. (p. 4)",
+     "stats": {
+      "prompt_tokens": 25023,
+      "answer_tokens": 123,
+      "total_s": 36.4,
+      "paper_prefill_s": 13.31
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 64.1,
+   "set": "curated",
+   "id": "curated_2606.02521",
+   "reference": "DrPO combines a preference field from reward-ranked candidates with a reference field computed using a frozen generator. The reference weight controls this stabilizing term. Rewards only need to rank candidates; the update is built in feature space, and inference still uses the fine-tuned generator alone."
+  },
+  {
+   "paper_id": "2606.15553",
+   "question": "Why is drifting useful in RAE latent space?",
+   "answer": "Drifting is useful in RAE latent space because the RAE latent space has a more concentrated and semantically rich structure compared to other latent spaces like SD-VAE. This concentration allows for effective drifting field supervision, which helps in distilling flow-based models. The RAE latent space's properties, such as lower dispersion and better isotropy, make it more suitable for the drifting methodology, which directly computes a field to evaluate the discrepancy between generated and real distributions without relying on teacher trajectories. This leads to improved performance and efficiency in distillation tasks. The paper also highlights that the semantically richer RAE latent space enables effective drifting field supervision, which is crucial for achieving high-quality one-step generation with minimal computational cost.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "23/23",
+   "attempts": [
+    {
+     "answer": "Drifting is useful in RAE latent space because the RAE latent space has a more concentrated and semantically rich structure compared to other latent spaces like SD-VAE. This concentration allows for effective drifting field supervision, which helps in distilling flow-based models. The RAE latent space's properties, such as lower dispersion and better isotropy, make it more suitable for the drifting methodology, which directly computes a field to evaluate the discrepancy between generated and real distributions without relying on teacher trajectories. This leads to improved performance and efficiency in distillation tasks. The paper also highlights that the semantically richer RAE latent space enables effective drifting field supervision, which is crucial for achieving high-quality one-step generation with minimal computational cost.",
+     "stats": {
+      "prompt_tokens": 25592,
+      "answer_tokens": 146,
+      "total_s": 44.04,
+      "paper_prefill_s": 13.57
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 69.7,
+   "set": "curated",
+   "id": "curated_2606.15553",
+   "reference": "The paper measures much higher trajectory curvature in RAE than SD-VAE latents, making trajectory-following distillation difficult. Drift-RAE instead matches generated and real latent tokens through a drifting field. Their semantic concentration also lets it omit the auxiliary feature encoder used in the original drifting setup."
+  },
+  {
+   "paper_id": "2604.04528",
+   "question": "Does Drifting MPC just imitate the offline trajectories?",
+   "answer": "No, Drifting MPC does not just imitate the offline trajectories. According to the paper, Drifting MPC learns a conditional distribution over trajectories that is both supported by the data and biased toward optimal plans. The resulting distribution learned by Drifting MPC is the unique solution of an objective that trades off optimality with closeness to the offline prior. This indicates that Drifting MPC aims to generate trajectories that are not only consistent with the offline data but also optimized for a given cost criterion. The method modifies the positive drift field to train the generator toward an optimal target distribution rather than the raw dataset distribution. This approach ensures that the generated trajectories are not merely imitations of the offline data but are instead optimized for cost efficiency.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "8/8",
+   "attempts": [
+    {
+     "answer": "No, Drifting MPC does not just imitate the offline trajectories. According to the paper, Drifting MPC learns a conditional distribution over trajectories that is both supported by the data and biased toward optimal plans. The resulting distribution learned by Drifting MPC is the unique solution of an objective that trades off optimality with closeness to the offline prior. This indicates that Drifting MPC aims to generate trajectories that are not only consistent with the offline data but also optimized for a given cost criterion. The method modifies the positive drift field to train the generator toward an optimal target distribution rather than the raw dataset distribution. This approach ensures that the generated trajectories are not merely imitations of the offline data but are instead optimized for cost efficiency.",
+     "stats": {
+      "prompt_tokens": 15363,
+      "answer_tokens": 145,
+      "total_s": 27.98,
+      "paper_prefill_s": 7.3
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 41.0,
+   "set": "curated",
+   "id": "curated_2604.04528",
+   "reference": "No. Its target reweights the trajectory prior by exp(−β × cost), favoring lower-cost plans while retaining a KL penalty for moving away from that prior. At inference, the generator proposes candidates for a best-of-M planner, which executes the first action and replans at the next state."
+  },
+  {
+   "paper_id": "2210.02747",
+   "question": "Does simulation-free training mean generation needs no ODE solver?",
+   "answer": "No, simulation-free training does not mean generation needs no ODE solver. According to the paper, Flow Matching (FM) is a simulation-free approach to training Continuous Normalizing Flow (CNF) models, which allows the use of off-the-shelf numerical ODE solvers for sample generation. The paper states, \"Training CNFs using Flow Matching on ImageNet leads to consistently better performance than alternative diffusion-based methods in terms of both likelihood and sample quality, and allows fast and reliable sample generation using off-the-shelf numerical ODE solvers.\" This indicates that while the training process is simulation-free, the generation process still relies on ODE solvers.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "28/28",
+   "attempts": [
+    {
+     "answer": "No, simulation-free training does not mean generation needs no ODE solver. According to the paper, Flow Matching (FM) is a simulation-free approach to training Continuous Normalizing Flow (CNF) models, which allows the use of off-the-shelf numerical ODE solvers for sample generation. The paper states, \"Training CNFs using Flow Matching on ImageNet leads to consistently better performance than alternative diffusion-based methods in terms of both likelihood and sample quality, and allows fast and reliable sample generation using off-the-shelf numerical ODE solvers.\" This indicates that while the training process is simulation-free, the generation process still relies on ODE solvers.",
+     "stats": {
+      "prompt_tokens": 23231,
+      "answer_tokens": 134,
+      "total_s": 36.57,
+      "paper_prefill_s": 12.44
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 64.4,
+   "set": "curated",
+   "id": "curated_2210.02747",
+   "reference": "No. The key result concerns training: conditional Flow Matching has the same parameter gradients as the otherwise intractable marginal objective. After training, samples are obtained by integrating the learned vector field; the method does not by itself turn that into a one-step sampler."
+  },
+  {
+   "paper_id": "2209.03003",
+   "question": "Are the paths already straight because training uses linear interpolation?",
+   "answer": "No, the paths are not inherently straight because training uses linear interpolation. The rectified flow is designed to follow straight paths as much as possible through an optimization process. The linear interpolation is used as a reference to guide the optimization, but the actual paths of the rectified flow are adjusted to be as straight as possible. This is achieved by solving a nonlinear least squares optimization problem, which ensures that the paths are straightened iteratively through a process called reflow. The straightness of the paths is not guaranteed by the linear interpolation alone but is a result of the optimization and reflow procedures described in the paper.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "37/41",
+   "attempts": [
+    {
+     "answer": "No, the paths are not inherently straight because training uses linear interpolation. The rectified flow is designed to follow straight paths as much as possible through an optimization process. The linear interpolation is used as a reference to guide the optimization, but the actual paths of the rectified flow are adjusted to be as straight as possible. This is achieved by solving a nonlinear least squares optimization problem, which ensures that the paths are straightened iteratively through a process called reflow. The straightness of the paths is not guaranteed by the linear interpolation alone but is a result of the optimization and reflow procedures described in the paper.",
+     "stats": {
+      "prompt_tokens": 31285,
+      "answer_tokens": 124,
+      "total_s": 44.01,
+      "paper_prefill_s": 19.46
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 78.3,
+   "set": "curated",
+   "id": "curated_2209.03003",
+   "reference": "Not necessarily. Different training pairs can cross, and velocity regression averages their directions into a realizable flow. Reflow trains again on endpoint pairs produced by that flow, encouraging straighter trajectories that can be approximated with fewer Euler steps."
+  },
+  {
+   "paper_id": "2303.01469",
+   "question": "Do Consistency Models need a pretrained diffusion teacher?",
+   "answer": "Yes, Consistency Models can be trained with or without a pretrained diffusion teacher. According to the paper, they can be trained in two modes: distillation mode and isolation mode. In the distillation mode, they rely on a pretrained diffusion model to generate pairs of adjacent points on a PF ODE trajectory, allowing them to distill the knowledge of the pretrained diffusion model into a single-step sampler. However, in the isolation mode, Consistency Models are trained without relying on any pretrained diffusion models, making them an independent family of generative models. This is supported by the following passage from the paper: \"Consistency models can be trained in either the distillation mode or the isolation mode. In the former case, consistency models distill the knowledge of pre-trained diffusion models into a single-step sampler... In the latter case, consistency models are trained in isolation, with no dependence on pre-trained diffusion models.\" (p. 3)",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "42/42",
+   "attempts": [
+    {
+     "answer": "Yes, Consistency Models can be trained with or without a pretrained diffusion teacher. According to the paper, they can be trained in two modes: distillation mode and isolation mode. In the distillation mode, they rely on a pretrained diffusion model to generate pairs of adjacent points on a PF ODE trajectory, allowing them to distill the knowledge of the pretrained diffusion model into a single-step sampler. However, in the isolation mode, Consistency Models are trained without relying on any pretrained diffusion models, making them an independent family of generative models. This is supported by the following passage from the paper: \"Consistency models can be trained in either the distillation mode or the isolation mode. In the former case, consistency models distill the knowledge of pre-trained diffusion models into a single-step sampler... In the latter case, consistency models are trained in isolation, with no dependence on pre-trained diffusion models.\" (p. 3)",
+     "stats": {
+      "prompt_tokens": 27518,
+      "answer_tokens": 189,
+      "total_s": 59.17,
+      "paper_prefill_s": 15.93
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 92.4,
+   "set": "curated",
+   "id": "curated_2303.01469",
+   "reference": "Not always. Consistency distillation uses a pretrained score model to construct neighboring trajectory points. Consistency training instead learns from paired noisy versions of data without that teacher. Both aim for the same endpoint mapping, with optional repeated denoising and noise injection at inference."
+  },
+  {
+   "paper_id": "2310.14189",
+   "question": "Why remove teacher EMA—does that mean removing EMA everywhere?",
+   "answer": "The paper explains that removing the Exponential Moving Average (EMA) from the teacher network in consistency training (CT) is a specific modification aimed at improving sample quality. This does not mean removing EMA everywhere, but rather eliminating it specifically from the teacher network. The paper states that the EMA decay rate for the teacher network should always be zero for CT, although it can be nonzero for consistency distillation (CD). This change is supported by theoretical analysis and empirical evidence showing that omitting EMA from the teacher network in CT notably improves the sample quality of consistency models. The removal of EMA from the teacher network is part of the improved techniques for CT, which also include adopting Pseudo-Huber losses and a new curriculum for discretization and noise sampling. The paper does not suggest removing EMA from other parts of the training process or from the student network.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "20/20",
+   "attempts": [
+    {
+     "answer": "The paper explains that removing the Exponential Moving Average (EMA) from the teacher network in consistency training (CT) is a specific modification aimed at improving sample quality. This does not mean removing EMA everywhere, but rather eliminating it specifically from the teacher network. The paper states that the EMA decay rate for the teacher network should always be zero for CT, although it can be nonzero for consistency distillation (CD). This change is supported by theoretical analysis and empirical evidence showing that omitting EMA from the teacher network in CT notably improves the sample quality of consistency models. The removal of EMA from the teacher network is part of the improved techniques for CT, which also include adopting Pseudo-Huber losses and a new curriculum for discretization and noise sampling. The paper does not suggest removing EMA from other parts of the training process or from the student network.",
+     "stats": {
+      "prompt_tokens": 21793,
+      "answer_tokens": 175,
+      "total_s": 44.33,
+      "paper_prefill_s": 11.93
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 68.2,
+   "set": "curated",
+   "id": "curated_2310.14189",
+   "reference": "No. The paper shows a flaw in the earlier justification for consistency training when teacher and student parameters differ, and sets teacher EMA decay to zero. It still maintains an EMA of the student for sampling. This distinction applies to consistency training; teacher EMA can still be used for distillation."
+  },
+  {
+   "paper_id": "2410.12557",
+   "question": "Where do targets for a large shortcut come from?",
+   "answer": "The targets for a large shortcut in shortcut models are constructed by concatenating a sequence of two smaller shortcuts. This is detailed in the paper on page 4, where the combined shortcut model loss function is defined as:\n\n$$ LS(\\theta) = \\mathbb{E}_{x_0 \\sim N, x_1 \\sim D, (t,d) \\sim p(t,d)} \\left[ \\left\\| s_\\theta(x_t, t, 0) - (x_1 - x_0) \\right\\|^2 \\right] + \\left\\| s_\\theta(x_t, t, 2d) - s_{\\text{target}} \\right\\|^2 $$\n\nwhere $ s_{\\text{target}} = \\frac{s_\\theta(x_t, t, d)}{2} + \\frac{s_\\theta(x_{t+d}, t, d)}{2} $ and $ x_{t+d} = x_t + s_\\theta(x_t, t, d)d $. This approach allows the model to use self-consistency targets for $ d > 0 $, leveraging the flow-matching loss as a base case for $ d = 0 $. The targets for larger $ d $ shortcuts are built from smaller shortcuts, enabling the model to handle larger step sizes effectively.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "17/17",
+   "attempts": [
+    {
+     "answer": "The targets for a large shortcut in shortcut models are constructed by concatenating a sequence of two smaller shortcuts. This is detailed in the paper on page 4, where the combined shortcut model loss function is defined as:\n\n$$ LS(\\theta) = \\mathbb{E}_{x_0 \\sim N, x_1 \\sim D, (t,d) \\sim p(t,d)} \\left[ \\left\\| s_\\theta(x_t, t, 0) - (x_1 - x_0) \\right\\|^2 \\right] + \\left\\| s_\\theta(x_t, t, 2d) - s_{\\text{target}} \\right\\|^2 $$\n\nwhere $ s_{\\text{target}} = \\frac{s_\\theta(x_t, t, d)}{2} + \\frac{s_\\theta(x_{t+d}, t, d)}{2} $ and $ x_{t+d} = x_t + s_\\theta(x_t, t, d)d $. This approach allows the model to use self-consistency targets for $ d > 0 $, leveraging the flow-matching loss as a base case for $ d = 0 $. The targets for larger $ d $ shortcuts are built from smaller shortcuts, enabling the model to handle larger step sizes effectively.",
+     "stats": {
+      "prompt_tokens": 16112,
+      "answer_tokens": 274,
+      "total_s": 54.28,
+      "paper_prefill_s": 7.46
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 68.7,
+   "set": "curated",
+   "id": "curated_2410.12557",
+   "reference": "The model takes two consecutive smaller steps and uses their combined displacement as the target for one larger step. Flow-matching targets anchor the zero-step-size case. Both objectives are trained together, so no separately pretrained teacher is required."
+  },
+  {
+   "paper_id": "2503.07565",
+   "question": "How does IMM differ from matching each sample to a teacher output?",
+   "answer": "IMM differs from matching each sample to a teacher output in that it does not require pre-training initialization and optimization of two networks, as is typical in distillation methods. Instead, IMM guarantees distribution-level convergence and remains stable under various hyperparameters and standard model architectures. It learns a model distribution implicitly defined by a one-step sampler that transforms the distribution at time t to the distribution at time s for any s < t, using a single-stage training procedure. This approach avoids the instability and extensive tuning often associated with distillation methods.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "23/36",
+   "attempts": [
+    {
+     "answer": "IMM differs from matching each sample to a teacher output in that it does not require pre-training initialization and optimization of two networks, as is typical in distillation methods. Instead, IMM guarantees distribution-level convergence and remains stable under various hyperparameters and standard model architectures. It learns a model distribution implicitly defined by a one-step sampler that transforms the distribution at time t to the distribution at time s for any s < t, using a single-stage training procedure. This approach avoids the instability and extensive tuning often associated with distillation methods.",
+     "stats": {
+      "prompt_tokens": 30675,
+      "answer_tokens": 107,
+      "total_s": 37.29,
+      "paper_prefill_s": 19.12
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 73.3,
+   "set": "curated",
+   "id": "curated_2503.07565",
+   "reference": "IMM uses MMD to compare distributions built with marginal-preserving interpolants. Its targets come from the model at a nearby, easier time interval with detached parameters. The convergence theorem assumes exact minimization, infinite data and capacity; it is not a guarantee for every finite training run."
+  },
+  {
+   "paper_id": "2010.02502",
+   "question": "Must I retrain a DDPM model to use DDIM sampling?",
+   "answer": "No, you do not need to retrain a DDPM model to use DDIM sampling. The paper states that \"different choices of σ values results in different generative processes, all while using the same model ϵθ, so re-training the model is unnecessary.\" This implies that the same model can be used with different σ values to achieve the desired generative process for DDIM sampling.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "22/22",
+   "attempts": [
+    {
+     "answer": "No, you do not need to retrain a DDPM model to use DDIM sampling. The paper states that \"different choices of σ values results in different generative processes, all while using the same model ϵθ, so re-training the model is unnecessary.\" This implies that the same model can be used with different σ values to achieve the desired generative process for DDIM sampling.",
+     "stats": {
+      "prompt_tokens": 19700,
+      "answer_tokens": 80,
+      "total_s": 19.47,
+      "paper_prefill_s": 9.77
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 37.9,
+   "set": "curated",
+   "id": "curated_2010.02502",
+   "reference": "No. The construction preserves the noise marginals underlying the DDPM training objective. This lets an existing noise predictor serve a different reverse process. Choosing zero sampling noise yields deterministic DDIM, while a subsampled time schedule trades speed against sample quality."
+  },
+  {
+   "paper_id": "2006.11239",
+   "question": "Is DDPM trained directly on the original variational bound?",
+   "answer": "No, DDPM is not trained directly on the original variational bound. The paper states that training on the simpliﬁed objective yields the best sample quality, while training on the true variational bound yields better codelengths. The simpliﬁed objective, $ L_{\\text{simple}}(\\theta) $, is used for training, as it discards the weighting in Eq. (12) and emphasizes different aspects of reconstruction compared to the standard variational bound. This simpliﬁed objective is described in Section 3.4 and is implemented in Algorithm 1.",
+   "model": "Qwen3-8B",
+   "model_family": "autoregressive",
+   "pipeline": "grounded",
+   "pages_in_context": "25/25",
+   "attempts": [
+    {
+     "answer": "No, DDPM is not trained directly on the original variational bound. The paper states that training on the simpliﬁed objective yields the best sample quality, while training on the true variational bound yields better codelengths. The simpliﬁed objective, $ L_{\\text{simple}}(\\theta) $, is used for training, as it discards the weighting in Eq. (12) and emphasizes different aspects of reconstruction compared to the standard variational bound. This simpliﬁed objective is described in Section 3.4 and is implemented in Algorithm 1.",
+     "stats": {
+      "prompt_tokens": 12111,
+      "answer_tokens": 123,
+      "total_s": 19.85,
+      "paper_prefill_s": 5.4
+     },
+     "unverified": []
+    }
+   ],
+   "seconds": 32.6,
+   "set": "curated",
+   "id": "curated_2006.11239",
+   "reference": "The preferred setup uses a simplified squared-error loss for predicting added noise. Relative to the original bound, it changes the weighting of denoising tasks, improving sample quality in the reported ablation. Sampling still follows an iterative reverse chain; the experiments use 1,000 steps."
+  }
+ ]
+}
